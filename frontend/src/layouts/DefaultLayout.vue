@@ -19,6 +19,7 @@
     </main>
 
     <AppFooter />
+    <RocketBackToTop />
   </div>
 </template>
 
@@ -28,6 +29,7 @@ import { useRouter } from 'vue-router'
 import AppNavbar from '@/components/common/AppNavbar.vue'
 import AppFooter from '@/components/common/AppFooter.vue'
 import AnimatedBackground from '@/components/common/AnimatedBackground.vue'
+import RocketBackToTop from '@/components/common/RocketBackToTop.vue'
 import { useSiteStore } from '@/stores/site'
 import { useAuthStore } from '@/stores/auth'
 import { http } from '@/api/http'

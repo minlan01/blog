@@ -1,0 +1,77 @@
+/* Lucian UX/UI Prompt theme tokens · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/
+   映射到博客设计令牌：明暗两套，均可在 data-theme 切换下生效。 */
+
+:root {
+  --ux-page: #0f0f1a;
+  --ux-surface: #13132b;
+  --ux-surface-2: #18183a;
+  --ux-surface-3: #20204a;
+  --ux-ink: #eeeef8;
+  --ux-ink-2: #b0b0cc;
+  --ux-ink-3: #8585a8;
+  --ux-line: rgba(255, 255, 255, 0.1);
+  --ux-line-2: rgba(255, 255, 255, 0.18);
+  --ux-accent: #818cf8;
+  --ux-accent-2: #a78bfa;
+  --ux-accent-soft: rgba(129, 140, 248, 0.14);
+  --ux-accent-ink: #0b0c12;
+  --ux-mint: #34d399;
+  --ux-warn: #f59e0b;
+  --ux-danger: #f87171;
+  --ux-shadow: rgba(0, 0, 0, 0.45);
+  --ux-shadow-strong: rgba(0, 0, 0, 0.7);
+  --ux-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ux-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+:root[data-theme="light"] {
+  --ux-page: #faf7f2;
+  --ux-surface: #ffffff;
+  --ux-surface-2: #f3ede4;
+  --ux-surface-3: #ebe3d6;
+  --ux-ink: #3d3022;
+  --ux-ink-2: #6b5d4d;
+  --ux-ink-3: #9a8b78;
+  --ux-line: rgba(61, 48, 34, 0.12);
+  --ux-line-2: rgba(61, 48, 34, 0.2);
+  --ux-accent: #d97706;
+  --ux-accent-2: #f59e0b;
+  --ux-accent-soft: rgba(217, 119, 6, 0.12);
+  --ux-accent-ink: #1c1206;
+  --ux-mint: #0f9d76;
+  --ux-warn: #b45309;
+  --ux-danger: #dc2626;
+  --ux-shadow: rgba(61, 48, 34, 0.18);
+  --ux-shadow-strong: rgba(61, 48, 34, 0.3);
+}
+
+.ux,
+.ux *,
+.ux *::before,
+.ux *::after { box-sizing: border-box; }
+
+.ux {
+  font-family: inherit;
+  color: var(--ux-ink);
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em;
+  -webkit-tap-highlight-color: transparent;
+  overflow-wrap: break-word;
+}
+
+:where(.ux) :is(button, input, textarea, select) { font: inherit; color: inherit; }
+:where(.ux) button { cursor: pointer; }
+.ux :focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 3px; }
+.ux [hidden] { display: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ux,
+  .ux *,
+  .ux *::before,
+  .ux *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
