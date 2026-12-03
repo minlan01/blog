@@ -27,17 +27,8 @@
           <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v1m0 16v1m8.66-13.5l-.87.5M4.21 17l-.87.5M20.66 17.5l-.87-.5M4.21 7l-.87-.5M21 12h-1M4 12H3"/><circle cx="12" cy="12" r="4"/><path d="M12 8a4 4 0 0 1 0 8z"/></svg>
         </button>
 
-        <!-- Always-visible search -->
-        <div class="navbar__search">
-          <svg class="navbar__search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input
-            v-model="searchQuery"
-            class="navbar__search-input"
-            placeholder="搜索..."
-            aria-label="搜索文章"
-            @keydown.enter="doSearch"
-          />
-        </div>
+        <!-- Always-visible search with autocomplete -->
+        <NavSearch />
 
         <RouterLink v-if="!isLoggedIn" to="/login" class="navbar__login-btn">登录</RouterLink>
         <div v-else class="navbar__user-menu">
@@ -99,6 +90,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useSiteStore } from '@/stores/site'
 import { useTheme } from '@/composables/useTheme'
+import NavSearch from './NavSearch.vue'
 
 const props = defineProps<{
   isLoggedIn?: boolean

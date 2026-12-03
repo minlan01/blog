@@ -44,7 +44,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { http } from '@/api/http'
 
@@ -141,21 +141,8 @@ function goToPost(slug: string) {
   router.push(`/posts/${slug}`)
 }
 
-// Ctrl+K / Cmd+K 全局快捷键
-function onKeydown(e: KeyboardEvent) {
-  if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
-    e.preventDefault()
-    const input = document.querySelector('.search-bar__input') as HTMLInputElement
-    if (input) input.focus()
-  }
-}
-
-onMounted(() => {
-  document.addEventListener('keydown', onKeydown)
-})
-
+// Ctrl+K 由导航栏的 NavSearch 统一接管，这里只清理定时器
 onUnmounted(() => {
-  document.removeEventListener('keydown', onKeydown)
   if (debounceTimer) clearTimeout(debounceTimer)
 })
 </script>
