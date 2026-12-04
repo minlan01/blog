@@ -298,6 +298,14 @@ async function confirmDelete() {
     overflow-x: auto;
     gap: var(--space-sm);
     padding: var(--space-sm);
+    scrollbar-width: none;
+    /* 右侧渐隐，提示还有更多分组可横向滚动 */
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent);
+  }
+
+  .admin-sidebar::-webkit-scrollbar {
+    display: none;
   }
 
   .admin-sidebar__group {
