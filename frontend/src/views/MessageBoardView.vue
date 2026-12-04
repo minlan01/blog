@@ -25,13 +25,44 @@
         <div class="message-board__form-inner">
           <!-- 未登录用户需要填写昵称和邮箱 -->
           <div v-if="!isLoggedIn" class="message-board__form-row">
-            <div class="message-board__field">
-              <label class="message-board__label-text">昵称</label>
-              <input v-model="form.name" class="message-board__input" placeholder="你的名字" />
+            <div class="message-board__field" :class="{ 'message-board__field--invalid': showFieldError('name') }">
+              <label class="message-board__label-text" for="mb-name">昵称</label>
+              <input
+                id="mb-name"
+                ref="nameInput"
+                v-model="form.name"
+                class="message-board__input"
+                :class="{ 'message-board__input--invalid': showFieldError('name') }"
+                placeholder="你的名字"
+                maxlength="100"
+                autocomplete="nickname"
+                :aria-invalid="showFieldError('name')"
+                aria-describedby="mb-name-error"
+                @blur="touched.name = true"
+                @input="onNameInput"
+              />
+              <p v-if="showFieldError('name')" id="mb-name-error" class="message-board__field-error">{{ fieldErrors.name }}</p>
+              <p v-else class="message-board__field-hint">会显示在留言旁</p>
             </div>
-            <div class="message-board__field">
-              <label class="message-board__label-text">邮箱</label>
-              <input v-model="form.email" type="email" class="message-board__input" placeholder="your@email.com" />
+            <div class="message-board__field" :class="{ 'message-board__field--invalid': showFieldError('email') }">
+              <label class="message-board__label-text" for="mb-email">邮箱</label>
+              <input
+                id="mb-email"
+                ref="emailInput"
+                v-model="form.email"
+                type="email"
+                class="message-board__input"
+                :class="{ 'message-board__input--invalid': showFieldError('email') }"
+                placeholder="your@email.com"
+                maxlength="120"
+                autocomplete="email"
+                :aria-invalid="showFieldError('email')"
+                aria-describedby="mb-email-error"
+                @blur="touched.email = true"
+                @input="onEmailInput"
+              />
+              <p v-if="showFieldError('email')" id="mb-email-error" class="message-board__field-error">{{ fieldErrors.email }}</p>
+              <p v-else class="message-board__field-hint">仅用于收到回复通知，不会公开</p>
             </div>
           </div>
           <!-- 已登录用户显示身份信息 -->
@@ -41,16 +72,51 @@
             <span class="message-board__user-name">{{ authStore.username }}</span>
             <span class="message-board__user-email">{{ authStore.user?.email }}</span>
           </div>
-          <div class="message-board__field">
-            <label class="message-board__label-text">留言内容</label>
-            <textarea v-model="form.content" class="message-board__textarea" rows="4" placeholder="写下你想说的..."></textarea>
+          <div class="message-board__field" :class="{ 'message-board__field--invalid': showFieldError('content') }">
+            <div class="message-board__field-head">
+              <label class="message-board__label-text" for="mb-content">留言内容</label>
+              <span class="message-board__counter" :class="{ 'message-board__counter--warn': contentNearLimit }">
+                {{ form.content.length }} / {{ MAX_CONTENT }}
+              </span>
+            </div>
+            <textarea
+              id="mb-content"
+              ref="contentInput"
+              v-model="form.content"
+              class="message-board__textarea"
+              :class="{ 'message-board__input--invalid': showFieldError('content') }"
+              rows="4"
+              :maxlength="MAX_CONTENT"
+              placeholder="写下你想说的..."
+              :aria-invalid="showFieldError('content')"
+              aria-describedby="mb-content-error"
+              @blur="touched.content = true"
+              @input="onContentInput"
+            ></textarea>
+            <p v-if="showFieldError('content')" id="mb-content-error" class="message-board__field-error">{{ fieldErrors.content }}</p>
           </div>
-          <p v-if="formError" class="message-board__captcha-error">{{ formError }}</p>
-          <p v-if="submitSuccess" class="message-board__success-tip">留言提交成功！等待管理员审核后将会显示。</p>
-          <button class="message-board__submit" @click="submitMessage" :disabled="!canSubmit">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-            {{ submitLoading ? '发送中...' : '发送留言' }}
-          </button>
+          <p v-if="formError" class="message-board__banner message-board__banner--error" role="alert">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span>{{ formError }}</span>
+          </p>
+          <p v-if="submitSuccess" class="message-board__banner message-board__banner--success" role="status">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+            <span>留言提交成功！审核通过后就会出现在下面。</span>
+          </p>
+          <div class="message-board__actions">
+            <button
+              class="message-board__submit"
+              :class="{ 'message-board__submit--ready': canSubmit }"
+              :disabled="submitLoading"
+              :aria-busy="submitLoading"
+              @click="submitMessage"
+            >
+              <span v-if="submitLoading" class="message-board__spinner" aria-hidden="true"></span>
+              <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              {{ submitLoading ? '发送中…' : '发送留言' }}
+            </button>
+            <span class="message-board__actions-hint">{{ canSubmit ? '提交后需要管理员审核' : submitHint }}</span>
+          </div>
         </div>
       </div>
 
@@ -64,7 +130,21 @@
         </div>
         <p v-else-if="loadError" class="message-board__load-error">{{ loadError }}</p>
         <div v-else-if="!messages.length" class="message-board__empty">
-          <p>还没有留言，来做第一个留言的人吧！</p>
+          <div class="mb-empty__art" aria-hidden="true">
+            <svg class="mb-empty__envelope" width="96" height="72" viewBox="0 0 96 72" fill="none">
+              <rect x="6" y="12" width="84" height="54" rx="8" stroke="currentColor" stroke-width="1.6" stroke-dasharray="5 5" opacity="0.55" />
+              <path d="M6 20l42 26 42-26" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" opacity="0.75" />
+              <path d="M14 58l24-20M82 58L58 38" stroke="currentColor" stroke-width="1.4" opacity="0.35" stroke-linecap="round" />
+              <circle cx="76" cy="18" r="3" fill="currentColor" opacity="0.6" />
+            </svg>
+            <span class="mb-empty__spark" aria-hidden="true"></span>
+          </div>
+          <h3 class="mb-empty__title">还没有人留言</h3>
+          <p class="mb-empty__sub">这里还是一张空白明信片，写下第一句，它就属于你了。</p>
+          <button class="mb-empty__cta" type="button" @click="focusComposer">
+            写第一条留言
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
         </div>
         <TransitionGroup v-else name="msg-list" tag="div" class="message-board__messages">
           <div v-for="msg in messages" :key="msg.id">
@@ -114,15 +194,72 @@ const submitLoading = ref(false)
 const submitSuccess = ref(false)
 const replyingTo = ref<number | null>(null)
 
-// 登录用户不需要填昵称邮箱；未登录用户需要
-const canSubmit = computed(() => {
-  if (submitLoading.value) return false
-  if (!form.content.trim()) return false
+// ── 表单校验 ──
+const MAX_CONTENT = 2000
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+const touched = reactive({ name: false, email: false, content: false })
+const nameInput = ref<HTMLInputElement | null>(null)
+const emailInput = ref<HTMLInputElement | null>(null)
+const contentInput = ref<HTMLTextAreaElement | null>(null)
+
+const fieldErrors = computed<{ name?: string; email?: string; content?: string }>(() => {
+  const errs: { name?: string; email?: string; content?: string } = {}
   if (!isLoggedIn.value) {
-    return form.name.trim() && form.email.trim()
+    const name = form.name.trim()
+    if (!name) errs.name = '请填写昵称，好让回复时称呼你'
+    else if (name.length > 100) errs.name = '昵称最多 100 个字符'
+    const email = form.email.trim()
+    if (!email) errs.email = '请填写邮箱，用于接收回复通知'
+    else if (!EMAIL_RE.test(email)) errs.email = '邮箱格式看起来不对，检查一下？'
   }
-  return true
+  const content = form.content.trim()
+  if (!content) errs.content = '留言内容不能为空'
+  else if (form.content.length > MAX_CONTENT) errs.content = '留言最多 ' + MAX_CONTENT + ' 个字符'
+  return errs
 })
+
+const showFieldError = (key: 'name' | 'email' | 'content') => Boolean(touched[key] && fieldErrors.value[key])
+const contentNearLimit = computed(() => form.content.length > MAX_CONTENT * 0.9)
+
+const canSubmit = computed(() => !submitLoading.value && Object.keys(fieldErrors.value).length === 0)
+
+const submitHint = computed(() => {
+  const e = fieldErrors.value
+  if (e.content) return '先写点内容再发送'
+  if (e.name || e.email) return '补全昵称和邮箱后即可发送'
+  return ''
+})
+
+// 输入时清掉对应错误提示（避免边打字边报错）
+function onNameInput() {
+  if (touched.name && !fieldErrors.value.name) touched.name = false
+}
+function onEmailInput() {
+  if (touched.email && !fieldErrors.value.email) touched.email = false
+}
+function onContentInput() {
+  formError.value = ''
+  if (touched.content && !fieldErrors.value.content) touched.content = false
+}
+
+function markAllTouched() {
+  touched.name = true
+  touched.email = true
+  touched.content = true
+}
+
+function focusFirstInvalid() {
+  const e = fieldErrors.value
+  if (e.name) nameInput.value?.focus()
+  else if (e.email) emailInput.value?.focus()
+  else if (e.content) contentInput.value?.focus()
+}
+
+function focusComposer() {
+  const el = isLoggedIn.value ? contentInput.value : (nameInput.value || contentInput.value)
+  el?.focus({ preventScroll: true })
+  contentInput.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
 
 const totalCount = computed(() => {
   function countAll(list: MessageRead[]): number {
@@ -144,10 +281,14 @@ async function loadMessages() {
 }
 
 async function submitMessage() {
-  if (!canSubmit.value) return
+  markAllTouched()
+  formError.value = ''
+  if (!canSubmit.value) {
+    focusFirstInvalid()
+    return
+  }
 
   submitLoading.value = true
-  formError.value = ''
   submitSuccess.value = false
 
   // 登录用户用数据库中的信息，未登录用户用表单填写的信息
@@ -168,11 +309,12 @@ async function submitMessage() {
       form.email = ''
     }
     submitSuccess.value = true
+    touched.name = touched.email = touched.content = false
     setTimeout(() => { submitSuccess.value = false }, 5000)
     await loadMessages()
   } catch (error: any) {
     const detail = error?.response?.data?.detail
-    formError.value = typeof detail === 'string' ? detail : '发送失败'
+    formError.value = typeof detail === 'string' ? detail : '发送失败，请稍后重试'
   } finally {
     submitLoading.value = false
   }
@@ -437,20 +579,214 @@ onMounted(() => {
   cursor: not-allowed;
 }
 
-.message-board__captcha-error {
-  color: #ef4444;
-  font-size: 0.85rem;
-  margin: 4px 0 0;
+/* ── 表单校验与反馈 ── */
+.message-board__field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.message-board__success-tip {
-  color: #10b981;
-  font-size: 0.85rem;
-  margin: 4px 0 0;
-  padding: 8px 14px;
-  background: rgba(16, 185, 129, 0.08);
-  border: 1px solid rgba(16, 185, 129, 0.2);
+.message-board__counter {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.message-board__counter--warn {
+  color: var(--warning-main, #f59e0b);
+}
+
+.message-board__field-hint {
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
+.message-board__field-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--error-main, #ef4444);
+  line-height: 1.5;
+}
+
+.message-board__field-error::before {
+  content: '';
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.message-board__input--invalid,
+.message-board__input--invalid:focus {
+  border-color: var(--error-main, #ef4444);
+  box-shadow: 0 0 0 3px var(--error-bg-12, rgba(239, 68, 68, 0.12));
+}
+
+.message-board__banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  padding: 10px 14px;
+  margin: 0 0 var(--space-md);
   border-radius: var(--radius-sm);
+  animation: mb-banner-in 0.28s var(--ease-out) both;
+}
+
+.message-board__banner svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.message-board__banner--error {
+  color: var(--error-main, #ef4444);
+  background: var(--error-bg-06, rgba(239, 68, 68, 0.06));
+  border: 1px solid var(--error-border-30, rgba(239, 68, 68, 0.2));
+}
+
+.message-board__banner--success {
+  color: var(--success-main, #10b981);
+  background: var(--success-bg-06, rgba(16, 185, 129, 0.06));
+  border: 1px solid var(--success-bg-12, rgba(16, 185, 129, 0.12));
+}
+
+@keyframes mb-banner-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.message-board__actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.message-board__actions-hint {
+  font-size: 0.74rem;
+  color: var(--color-text-muted);
+}
+
+.message-board__submit--ready {
+  background: var(--color-accent);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 4px 14px rgba(217, 119, 6, 0.22);
+}
+
+.message-board__submit--ready:hover:not(:disabled) {
+  filter: brightness(1.04);
+}
+
+.message-board__spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: mb-spin 0.7s linear infinite;
+}
+
+@keyframes mb-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ── 空态 ── */
+.message-board__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: var(--space-2xl) var(--space-lg);
+  border: 1px dashed var(--glass-border);
+  border-radius: var(--radius-lg);
+  background: var(--glass-bg-03);
+}
+
+.mb-empty__art {
+  position: relative;
+  color: var(--color-accent);
+  margin-bottom: var(--space-md);
+}
+
+.mb-empty__envelope {
+  display: block;
+  opacity: 0.9;
+  animation: mb-float 5.2s ease-in-out infinite;
+}
+
+.mb-empty__spark {
+  position: absolute;
+  top: 2px;
+  right: -10px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  opacity: 0.5;
+  animation: mb-spark 3.4s ease-in-out infinite;
+}
+
+@keyframes mb-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes mb-spark {
+  0%, 100% { transform: scale(1); opacity: 0.35; }
+  50% { transform: scale(1.35); opacity: 0.7; }
+}
+
+.mb-empty__title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-text-heading);
+  margin: 0 0 6px;
+}
+
+.mb-empty__sub {
+  font-size: 0.84rem;
+  line-height: 1.65;
+  color: var(--color-text-muted);
+  max-width: 30ch;
+  margin: 0 0 var(--space-md);
+}
+
+.mb-empty__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-full);
+  background: var(--glass-card-bg);
+  color: var(--color-accent);
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform var(--duration-fast) var(--ease-out), border-color var(--duration-fast) ease;
+}
+
+.mb-empty__cta:hover {
+  transform: translateY(-1px);
+  border-color: var(--color-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mb-empty__envelope,
+  .mb-empty__spark,
+  .message-board__banner,
+  .message-board__spinner {
+    animation: none;
+  }
 }
 
 .message-board__load-error {

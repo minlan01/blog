@@ -35,6 +35,13 @@ interface Edge {
   weight: number
 }
 
+interface Palette {
+  node: string
+  nodeHover: string
+  edge: string
+  text: string
+}
+
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const hoveredTag = ref<(Node & { count: number }) | null>(null)
 const tooltipStyle = ref({ left: '0px', top: '0px' })
@@ -42,28 +49,57 @@ const tooltipStyle = ref({ left: '0px', top: '0px' })
 let nodes: Node[] = []
 let edges: Edge[] = []
 let animationId = 0
-let isDragging = false
 let dragNode: Node | null = null
-let mouseX = 0
-let mouseY = 0
+let pointerDownAt = 0
+let pointerStart = { x: 0, y: 0 }
+let dpr = 1
+/* 画布逻辑尺寸（CSS 像素），绘制与命中检测统一用这套坐标 */
+const view = { w: 0, h: 0 }
 
-const COLORS = {
-  node: getComputedStyle(document.documentElement).getPropertyValue('--color-accent').trim() || '#818cf8',
-  nodeHover: getComputedStyle(document.documentElement).getPropertyValue('--color-accent-2').trim() || '#f59e0b',
-  edge: 'rgba(129, 140, 248, 0.15)',
-  text: getComputedStyle(document.documentElement).getPropertyValue('--color-text-muted').trim() || '#999',
+function cssVar(name: string, fallback: string): string {
+  if (typeof document === 'undefined') return fallback
+  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+  return v || fallback
+}
+
+function readPalette(): Palette {
+  return {
+    node: cssVar('--color-accent', '#818cf8'),
+    nodeHover: cssVar('--color-accent-2', '#f59e0b'),
+    edge: cssVar('--glass-border', 'rgba(129, 140, 248, 0.25)'),
+    text: cssVar('--color-text', '#eeeef8'),
+  }
+}
+
+let palette: Palette = readPalette()
+let measureCtx: CanvasRenderingContext2D | null = null
+
+function textWidth(text: string, font: string): number {
+  if (!measureCtx) measureCtx = document.createElement('canvas').getContext('2d')
+  if (!measureCtx) return text.length * 7
+  measureCtx.font = font
+  return measureCtx.measureText(text).width
+}
+
+function nodeFont(count: number): string {
+  return `${Math.min(10 + count, 14)}px Inter, system-ui, sans-serif`
 }
 
 function buildGraph() {
-  if (!props.tags.length) return
+  if (!props.tags.length) {
+    nodes = []
+    edges = []
+    return
+  }
 
-  const W = canvasRef.value?.width || 300
-  const H = canvasRef.value?.height || 200
+  const W = view.w || 300
+  const H = view.h || 200
 
   nodes = props.tags.map((t, i) => {
     const angle = (i / props.tags.length) * Math.PI * 2
-    const r = Math.min(W, H) * 0.3
+    const r = Math.min(W, H) * 0.28
     const count = (t as any).post_count || (t as any).count || 1
+    const labelW = textWidth(t.name, nodeFont(count))
     return {
       id: t.id,
       name: t.name,
@@ -73,21 +109,19 @@ function buildGraph() {
       y: H / 2 + Math.sin(angle) * r,
       vx: 0,
       vy: 0,
-      radius: 12 + Math.min(count * 3, 20),
+      // 半径至少容纳文字，避免标签压在节点外或互相遮挡
+      radius: Math.max(13 + Math.min(count * 2.5, 15), labelW / 2 + 7),
     }
   })
 
-  // Edges: connect tags that are "related" (simplified — all to center hub if <10 tags)
   edges = []
   if (nodes.length <= 1) return
 
-  // Create edges between high-count tags (simulated co-occurrence)
   const sorted = [...nodes].sort((a, b) => b.count - a.count)
   const hub = sorted[0]
   for (let i = 1; i < sorted.length; i++) {
     edges.push({ source: hub.id, target: sorted[i].id, weight: 1 })
   }
-  // A few cross connections for visual richness
   for (let i = 1; i < sorted.length - 1; i += 2) {
     edges.push({ source: sorted[i].id, target: sorted[i + 1].id, weight: 0.5 })
   }
@@ -96,18 +130,20 @@ function buildGraph() {
 function simulate() {
   if (!nodes.length) return
 
-  const W = canvasRef.value?.width || 300
-  const H = canvasRef.value?.height || 200
+  const W = view.w || 300
+  const H = view.h || 200
   const cx = W / 2
   const cy = H / 2
 
-  // Repulsion between nodes
+  // 节点间斥力（含半径，避免圆重叠）
   for (let i = 0; i < nodes.length; i++) {
     for (let j = i + 1; j < nodes.length; j++) {
       const dx = nodes[j].x - nodes[i].x
       const dy = nodes[j].y - nodes[i].y
-      const dist = Math.sqrt(dx * dx + dy * dy) || 1
-      const force = 800 / (dist * dist)
+      const minDist = nodes[i].radius + nodes[j].radius + 10
+      let dist = Math.sqrt(dx * dx + dy * dy) || 1
+      if (dist < minDist) dist = minDist
+      const force = 2600 / (dist * dist)
       const fx = (dx / dist) * force
       const fy = (dy / dist) * force
       nodes[i].vx -= fx
@@ -117,7 +153,7 @@ function simulate() {
     }
   }
 
-  // Attraction along edges
+  // 边上的引力
   const nodeMap = new Map(nodes.map(n => [n.id, n]))
   for (const edge of edges) {
     const s = nodeMap.get(edge.source)
@@ -126,8 +162,8 @@ function simulate() {
     const dx = t.x - s.x
     const dy = t.y - s.y
     const dist = Math.sqrt(dx * dx + dy * dy) || 1
-    const idealDist = 80
-    const force = (dist - idealDist) * 0.01 * edge.weight
+    const idealDist = s.radius + t.radius + 44
+    const force = (dist - idealDist) * 0.012 * edge.weight
     const fx = (dx / dist) * force
     const fy = (dy / dist) * force
     s.vx += fx
@@ -136,23 +172,20 @@ function simulate() {
     t.vy -= fy
   }
 
-  // Center gravity
+  // 向心
   for (const n of nodes) {
-    n.vx += (cx - n.x) * 0.002
-    n.vy += (cy - n.y) * 0.002
+    n.vx += (cx - n.x) * 0.0022
+    n.vy += (cy - n.y) * 0.0022
   }
 
-  // Update positions with damping
   for (const n of nodes) {
     if (n === dragNode) continue
-    n.vx *= 0.85
-    n.vy *= 0.85
+    n.vx *= 0.86
+    n.vy *= 0.86
     n.x += n.vx
     n.y += n.vy
-
-    // Bounds
-    n.x = Math.max(n.radius, Math.min(W - n.radius, n.x))
-    n.y = Math.max(n.radius, Math.min(H - n.radius, n.y))
+    n.x = Math.max(n.radius + 2, Math.min(W - n.radius - 2, n.x))
+    n.y = Math.max(n.radius + 2, Math.min(H - n.radius - 2, n.y))
   }
 }
 
@@ -162,19 +195,20 @@ function draw() {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
 
-  const W = canvas.width
-  const H = canvas.height
+  const W = view.w
+  const H = view.h
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.clearRect(0, 0, W, H)
 
-  // Draw edges
-  ctx.strokeStyle = COLORS.edge
-  ctx.lineWidth = 1
   const nodeMap = new Map(nodes.map(n => [n.id, n]))
+
+  ctx.strokeStyle = palette.edge
+  ctx.lineWidth = 1
   for (const edge of edges) {
     const s = nodeMap.get(edge.source)
     const t = nodeMap.get(edge.target)
     if (!s || !t) continue
-    ctx.globalAlpha = edge.weight * 0.5 + 0.1
+    ctx.globalAlpha = edge.weight * 0.55 + 0.15
     ctx.beginPath()
     ctx.moveTo(s.x, s.y)
     ctx.lineTo(t.x, t.y)
@@ -182,22 +216,20 @@ function draw() {
   }
   ctx.globalAlpha = 1
 
-  // Draw nodes
   for (const n of nodes) {
     const isHovered = hoveredTag.value?.id === n.id
     ctx.beginPath()
     ctx.arc(n.x, n.y, n.radius, 0, Math.PI * 2)
-    ctx.fillStyle = isHovered ? COLORS.nodeHover : COLORS.node
-    ctx.globalAlpha = 0.2 + Math.min(n.count / 10, 0.6)
+    ctx.fillStyle = isHovered ? palette.nodeHover : palette.node
+    ctx.globalAlpha = isHovered ? 0.4 : 0.18 + Math.min(n.count / 12, 0.42)
     ctx.fill()
     ctx.globalAlpha = 1
-    ctx.strokeStyle = isHovered ? COLORS.nodeHover : COLORS.node
-    ctx.lineWidth = 1.5
+    ctx.strokeStyle = isHovered ? palette.nodeHover : palette.node
+    ctx.lineWidth = isHovered ? 2 : 1.3
     ctx.stroke()
 
-    // Label
-    ctx.fillStyle = COLORS.text
-    ctx.font = `${Math.min(10 + n.count, 14)}px Inter, sans-serif`
+    ctx.fillStyle = isHovered ? palette.nodeHover : palette.text
+    ctx.font = nodeFont(n.count)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillText(n.name, n.x, n.y)
@@ -210,90 +242,107 @@ function loop() {
   animationId = requestAnimationFrame(loop)
 }
 
-function findNodeAt(x: number, y: number): Node | null {
+function hitTest(x: number, y: number): Node | null {
   for (const n of nodes) {
     const dx = n.x - x
     const dy = n.y - y
-    if (Math.sqrt(dx * dx + dy * dy) < n.radius) return n
+    if (Math.sqrt(dx * dx + dy * dy) < n.radius + 2) return n
   }
   return null
 }
 
-function onMouseMove(e: MouseEvent) {
+function canvasPoint(e: PointerEvent): { x: number; y: number } {
+  const canvas = canvasRef.value!
+  const rect = canvas.getBoundingClientRect()
+  return {
+    x: ((e.clientX - rect.left) / rect.width) * view.w,
+    y: ((e.clientY - rect.top) / rect.height) * view.h,
+  }
+}
+
+function onPointerMove(e: PointerEvent) {
   const canvas = canvasRef.value
   if (!canvas) return
-  const rect = canvas.getBoundingClientRect()
-  mouseX = (e.clientX - rect.left) * (canvas.width / rect.width)
-  mouseY = (e.clientY - rect.top) * (canvas.height / rect.height)
+  const { x, y } = canvasPoint(e)
 
-  if (isDragging && dragNode) {
-    dragNode.x = mouseX
-    dragNode.y = mouseY
+  if (dragNode) {
+    dragNode.x = x
+    dragNode.y = y
     dragNode.vx = 0
     dragNode.vy = 0
     return
   }
 
-  const found = findNodeAt(mouseX, mouseY)
+  const found = hitTest(x, y)
   if (found) {
     hoveredTag.value = found
-    tooltipStyle.value = {
-      left: `${e.clientX - rect.left + 12}px`,
-      top: `${e.clientY - rect.top - 30}px`,
-    }
+    const rect = canvas.getBoundingClientRect()
+    const left = Math.min(Math.max(e.clientX - rect.left + 14, 8), Math.max(rect.width - 130, 8))
+    const top = Math.max(e.clientY - rect.top - 34, 6)
+    tooltipStyle.value = { left: `${left}px`, top: `${top}px` }
     canvas.style.cursor = 'pointer'
   } else {
     hoveredTag.value = null
-    canvas.style.cursor = isDragging ? 'grabbing' : 'default'
+    canvas.style.cursor = dragNode ? 'grabbing' : 'default'
   }
 }
 
-function onMouseDown(e: MouseEvent) {
+function onPointerDown(e: PointerEvent) {
   const canvas = canvasRef.value
   if (!canvas) return
-  const rect = canvas.getBoundingClientRect()
-  const x = (e.clientX - rect.left) * (canvas.width / rect.width)
-  const y = (e.clientY - rect.top) * (canvas.height / rect.height)
-  const found = findNodeAt(x, y)
-  if (found) {
-    isDragging = true
-    dragNode = found
-    canvas.style.cursor = 'grabbing'
-  }
+  const { x, y } = canvasPoint(e)
+  const found = hitTest(x, y)
+  if (!found) return
+  dragNode = found
+  pointerDownAt = Date.now()
+  pointerStart = { x, y }
+  canvas.setPointerCapture(e.pointerId)
+  canvas.style.cursor = 'grabbing'
 }
 
-function onMouseUp() {
-  if (dragNode && !isDragging) {
-    // Treat as click
-    router.push(`/posts?tag=${dragNode.slug}`)
-  }
-  isDragging = false
+function onPointerUp(e: PointerEvent) {
+  const canvas = canvasRef.value
+  if (!canvas) return
+  const { x, y } = canvasPoint(e)
+  const moved = Math.hypot(x - pointerStart.x, y - pointerStart.y)
+  const quick = Date.now() - pointerDownAt < 700
+  const clicked = dragNode
   dragNode = null
+  try {
+    if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId)
+  } catch {
+    // ignore
+  }
+  canvas.style.cursor = 'default'
+  // 位移很小才算点击，避免拖拽后跳页
+  if (clicked && moved < 10 && quick) {
+    router.push(`/posts?tag=${clicked.slug}`)
+  }
 }
 
-function onMouseLeave() {
-  isDragging = false
+function onPointerLeave() {
   dragNode = null
   hoveredTag.value = null
 }
 
 function resizeCanvas() {
   const canvas = canvasRef.value
-  if (!canvas) return
-  const parent = canvas.parentElement
-  if (!parent) return
-  const dpr = window.devicePixelRatio || 1
+  const parent = canvas?.parentElement
+  if (!canvas || !parent) return
+  dpr = window.devicePixelRatio || 1
   const w = parent.clientWidth
   const h = parent.clientHeight
-  canvas.width = w * dpr
-  canvas.height = h * dpr
+  if (!w || !h) return
+  view.w = w
+  view.h = h
+  canvas.width = Math.round(w * dpr)
+  canvas.height = Math.round(h * dpr)
   canvas.style.width = `${w}px`
   canvas.style.height = `${h}px`
-  const ctx = canvas.getContext('2d')
-  if (ctx) ctx.scale(dpr, dpr)
-  // Rebuild nodes for new dimensions
   buildGraph()
 }
+
+let themeObserver: MutationObserver | null = null
 
 onMounted(() => {
   resizeCanvas()
@@ -301,24 +350,32 @@ onMounted(() => {
 
   const canvas = canvasRef.value
   if (canvas) {
-    canvas.addEventListener('mousemove', onMouseMove)
-    canvas.addEventListener('mousedown', onMouseDown)
-    canvas.addEventListener('mouseup', onMouseUp)
-    canvas.addEventListener('mouseleave', onMouseLeave)
+    canvas.addEventListener('pointermove', onPointerMove)
+    canvas.addEventListener('pointerdown', onPointerDown)
+    canvas.addEventListener('pointerup', onPointerUp)
+    canvas.addEventListener('pointerleave', onPointerLeave)
   }
   window.addEventListener('resize', resizeCanvas)
+
+  // 明暗主题切换后重新取色
+  themeObserver = new MutationObserver(() => {
+    palette = readPalette()
+  })
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
 })
 
 onUnmounted(() => {
   cancelAnimationFrame(animationId)
   const canvas = canvasRef.value
   if (canvas) {
-    canvas.removeEventListener('mousemove', onMouseMove)
-    canvas.removeEventListener('mousedown', onMouseDown)
-    canvas.removeEventListener('mouseup', onMouseUp)
-    canvas.removeEventListener('mouseleave', onMouseLeave)
+    canvas.removeEventListener('pointermove', onPointerMove)
+    canvas.removeEventListener('pointerdown', onPointerDown)
+    canvas.removeEventListener('pointerup', onPointerUp)
+    canvas.removeEventListener('pointerleave', onPointerLeave)
   }
   window.removeEventListener('resize', resizeCanvas)
+  themeObserver?.disconnect()
+  themeObserver = null
 })
 
 watch(() => props.tags, () => {
@@ -338,12 +395,13 @@ watch(() => props.tags, () => {
   width: 100%;
   height: 100%;
   display: block;
+  touch-action: none;
 }
 
 .tag-graph__tooltip {
   position: absolute;
   pointer-events: none;
-  background: rgba(15, 15, 30, 0.95);
+  background: var(--color-bg-deep, rgba(15, 15, 30, 0.95));
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-sm);
   padding: 6px 12px;
@@ -352,6 +410,7 @@ watch(() => props.tags, () => {
   flex-direction: column;
   gap: 2px;
   z-index: 10;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
 }
 
 .tag-graph__tooltip-name {
