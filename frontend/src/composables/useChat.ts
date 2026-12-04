@@ -143,16 +143,32 @@ export function useChat() {
     }
 
     error.value = ''
-    _abortController = new AbortController()
     messages.value.push({ id: ++_msgId, role: 'user', content: content.trim() })
+    await streamAssistant()
+  }
+
+  /** 重答上一条：丢掉末尾的助手回复，用同样的上下文重新流式生成 */
+  async function regenerate() {
+    if (streaming.value) return
+    const lastUser = messages.value.map((m) => m.role).lastIndexOf('user')
+    if (lastUser === -1) return
+    messages.value.splice(lastUser + 1)
+    error.value = ''
+    await streamAssistant()
+  }
+
+  async function streamAssistant() {
+    if (!selectedModel.value) {
+      error.value = '请先选择模型'
+      return
+    }
+    _abortController = new AbortController()
+    const history = messages.value.map((m) => ({ role: m.role, content: m.content }))
     messages.value.push({ id: ++_msgId, role: 'assistant', content: '' })
     streaming.value = true
+    await scrollToBottom(true)
 
     const assistantMsg = messages.value[messages.value.length - 1]
-    const history = messages.value.slice(0, -1).map((m) => ({
-      role: m.role,
-      content: m.content,
-    }))
 
     try {
       for await (const chunk of streamChat(
@@ -202,11 +218,13 @@ export function useChat() {
     error.value = ''
   }
 
-  async function scrollToBottom() {
+  /** force=true 时无视用户当前滚动位置；否则仅在接近底部时才跟随流式输出 */
+  async function scrollToBottom(force = false) {
     await nextTick()
-    if (messagesContainer.value) {
-      messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight
-    }
+    const el = messagesContainer.value
+    if (!el) return
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 140
+    if (force || nearBottom) el.scrollTop = el.scrollHeight
   }
 
   onUnmounted(() => {
@@ -237,6 +255,7 @@ export function useChat() {
     saveMemory,
     send,
     abort,
+    regenerate,
     clearMessages,
   }
 }

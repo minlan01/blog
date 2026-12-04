@@ -20,16 +20,18 @@
 
     <AppFooter />
     <RocketBackToTop />
+    <ShortcutHelp :open="shortcutHelpOpen" @close="shortcutHelpOpen = false" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppNavbar from '@/components/common/AppNavbar.vue'
 import AppFooter from '@/components/common/AppFooter.vue'
 import AnimatedBackground from '@/components/common/AnimatedBackground.vue'
 import RocketBackToTop from '@/components/common/RocketBackToTop.vue'
+import ShortcutHelp from '@/components/common/ShortcutHelp.vue'
 import { useSiteStore } from '@/stores/site'
 import { useAuthStore } from '@/stores/auth'
 import { http } from '@/api/http'
@@ -37,6 +39,7 @@ import { http } from '@/api/http'
 const siteStore = useSiteStore()
 const authStore = useAuthStore()
 const router = useRouter()
+const shortcutHelpOpen = ref(false)
 
 function handleLogout() {
   authStore.logout()
@@ -59,7 +62,23 @@ function trackPage(path: string) {
 function onKeydown(e: KeyboardEvent) {
   // 忽略输入框内的按键
   const tag = (e.target as HTMLElement)?.tagName
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement)?.isContentEditable) return
+  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement)?.isContentEditable
+
+  // Esc 关闭快捷键帮助
+  if (e.key === 'Escape' && shortcutHelpOpen.value) {
+    e.preventDefault()
+    shortcutHelpOpen.value = false
+    return
+  }
+
+  if (typing) return
+
+  // ? 打开快捷键帮助（Shift+/）
+  if (e.key === '?' || (e.key === '/' && e.shiftKey)) {
+    e.preventDefault()
+    shortcutHelpOpen.value = !shortcutHelpOpen.value
+    return
+  }
 
   // / 聚焦搜索
   if (e.key === '/' && !e.ctrlKey && !e.metaKey) {

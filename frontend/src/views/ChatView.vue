@@ -74,10 +74,13 @@
           </div>
         </div>
 
-        <div v-if="error" class="chat__error">{{ error }}</div>
+        <div v-if="error" class="chat__error">
+          <span>{{ error }}</span>
+          <button v-if="messages.length" class="chat__error-retry" @click="regenerate()">重试</button>
+        </div>
 
         <!-- 消息区 -->
-        <div class="chat__messages" ref="messagesContainer">
+        <div class="chat__messages" ref="messagesContainer" @click="onMessagesClick">
           <!-- 空状态 -->
           <div v-if="messages.length === 0" class="chat__welcome">
             <div class="chat__welcome-icon">
@@ -111,9 +114,26 @@
             <!-- 内容 -->
             <div class="msg-row__content">
               <div class="msg-row__role">{{ msg.role === 'user' ? '你' : 'AI 助手' }}</div>
-              <div class="msg-row__text">
-                <span>{{ msg.content }}</span>
-                <span v-if="msg.role === 'assistant' && streaming && i === messages.length - 1" class="msg-row__typing"></span>
+              <div v-if="msg.role === 'assistant'" class="msg-row__text md-body" v-html="renderMdLite(msg.content)"></div>
+              <div v-else class="msg-row__text"><span class="msg-row__plain">{{ msg.content }}</span></div>
+              <span v-if="msg.role === 'assistant' && streaming && i === messages.length - 1" class="msg-row__typing"></span>
+              <div
+                v-if="msg.content && (!streaming || i !== messages.length - 1)"
+                class="msg-row__actions"
+              >
+                <button class="msg-act" :title="'复制这条' + (msg.role === 'user' ? '提问' : '回答')" @click="copyText(msg.content, msg.role)">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  复制
+                </button>
+                <button
+                  v-if="msg.role === 'assistant' && i === messages.length - 1"
+                  class="msg-act"
+                  title="用同样的上下文重新生成"
+                  @click="regenerate()"
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.5-6.2M21 12a9 9 0 0 1-15.5 6.2"/><path d="M3 4v5h5M21 20v-5h-5"/></svg>
+                  重新生成
+                </button>
               </div>
             </div>
           </div>
@@ -131,9 +151,15 @@
             @keydown="onKeydown"
             @input="autoResize"
           ></textarea>
-          <button class="chat__send-btn" @click="handleSend" :disabled="streaming || !input.trim()">
+          <button
+            class="chat__send-btn"
+            :class="{ 'chat__send-btn--stop': streaming }"
+            :title="streaming ? '停止生成' : '发送（Enter）'"
+            :disabled="!streaming && !input.trim()"
+            @click="streaming ? abort() : handleSend()"
+          >
             <svg v-if="!streaming" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
-            <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="chat__send-spin"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+            <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
           </button>
         </div>
       </div>
@@ -173,6 +199,8 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useChat } from '@/composables/useChat'
+import { useToastStore } from '@/stores/toast'
+import { renderMdLite } from '@/utils/mdLite'
 
 const {
   messages,
@@ -196,8 +224,12 @@ const {
   loadMemory,
   saveMemory,
   send,
+  abort,
+  regenerate,
   clearMessages,
 } = useChat()
+
+const toast = useToastStore()
 
 const input = ref('')
 const inputEl = ref<HTMLTextAreaElement | null>(null)
@@ -235,6 +267,54 @@ function autoResize() {
 async function confirmDelete(id: number, title: string) {
   if (confirm(`确定删除对话「${title}」？`)) {
     await removeSession(id)
+  }
+}
+
+/** 复制纯文本：优先 Clipboard API，非安全上下文降级到 execCommand */
+async function copyRaw(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+  } catch {
+    // 继续走降级路径
+  }
+  try {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.style.position = 'fixed'
+    ta.style.opacity = '0'
+    document.body.appendChild(ta)
+    ta.select()
+    const ok = document.execCommand('copy')
+    document.body.removeChild(ta)
+    return ok
+  } catch {
+    return false
+  }
+}
+
+async function copyText(text: string, role: 'user' | 'assistant') {
+  const ok = await copyRaw(text)
+  if (ok) toast.success(role === 'user' ? '已复制提问' : '已复制回答')
+  else toast.error('复制失败，请手动选择文本')
+}
+
+/** 事件委托：代码块右上角「复制」按钮 */
+async function onMessagesClick(e: MouseEvent) {
+  const target = e.target as HTMLElement
+  const btn = target.closest('.md-code__copy') as HTMLElement | null
+  if (!btn) return
+  const box = btn.closest('.md-code')
+  const code = box?.querySelector('pre code')?.textContent ?? ''
+  if (!code) return
+  const ok = await copyRaw(code)
+  if (ok) {
+    btn.textContent = '已复制'
+    setTimeout(() => { btn.textContent = '复制' }, 1400)
+  } else {
+    toast.error('复制失败，请手动选择文本')
   }
 }
 
@@ -712,6 +792,48 @@ onUnmounted(() => {
   word-break: break-word;
 }
 
+/* ── 消息悬停操作条 ── */
+.msg-row__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  opacity: 0;
+  transform: translateY(-2px);
+  transition: opacity var(--duration-fast) ease, transform var(--duration-fast) ease;
+}
+
+.msg-row:hover .msg-row__actions,
+.msg-row:focus-within .msg-row__actions {
+  opacity: 1;
+  transform: none;
+}
+
+.msg-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--glass-bg-06, rgba(255, 255, 255, 0.06));
+  color: var(--color-text-muted);
+  font-size: 0.72rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition: color var(--duration-fast) ease, border-color var(--duration-fast) ease, background var(--duration-fast) ease;
+}
+
+.msg-act:hover {
+  color: var(--color-accent);
+  border-color: var(--accent-tint-40);
+  background: var(--accent-tint-10);
+}
+
+.msg-row__plain {
+  white-space: pre-wrap;
+}
+
 /* ── 流式打字指示器 ── */
 .msg-row__typing {
   display: inline-block;
@@ -800,6 +922,29 @@ onUnmounted(() => {
 .chat__send-btn:disabled {
   opacity: 0.3;
   cursor: not-allowed;
+}
+
+.chat__send-btn--stop {
+  background: var(--error-main, #f87171);
+  color: #fff;
+}
+
+.chat__error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.chat__error-retry {
+  margin-left: auto;
+  padding: 3px 10px;
+  border: 1px solid var(--error-border-30);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--error-main);
+  font-size: 0.75rem;
+  font-family: inherit;
+  cursor: pointer;
 }
 
 .chat__send-spin {
