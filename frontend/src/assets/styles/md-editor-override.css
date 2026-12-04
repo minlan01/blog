@@ -104,3 +104,75 @@
 [data-theme="dark"] .editor__md-wrap .md-editor .md-editor-preview pre {
   background: rgba(0, 0, 0, 0.3) !important;
 }
+
+/* ========================================
+   CodeMirror 6 主题跟随（md-editor-v3 用 CM6 渲染正文，
+   默认给 .cm-editor 铺 #fff 白底，与站内暖米/深色面板撞色）
+   ======================================== */
+.editor__md-wrap .cm-editor {
+  background: transparent !important;
+  color: var(--color-text) !important;
+}
+
+.editor__md-wrap .cm-editor.cm-focused {
+  outline: none !important;
+}
+
+.editor__md-wrap .cm-editor .cm-scroller {
+  background: transparent !important;
+  font-family: var(--font-mono);
+  line-height: 1.7;
+}
+
+.editor__md-wrap .cm-editor .cm-content {
+  color: var(--color-text) !important;
+  caret-color: var(--color-accent);
+  padding: 10px 6px;
+}
+
+.editor__md-wrap .cm-editor .cm-line {
+  color: var(--color-text) !important;
+}
+
+.editor__md-wrap .cm-editor .cm-placeholder {
+  color: var(--color-text-muted) !important;
+}
+
+.editor__md-wrap .cm-editor .cm-gutters {
+  background: transparent !important;
+  color: var(--color-text-muted) !important;
+  border-right: 1px solid var(--color-border) !important;
+}
+
+.editor__md-wrap .cm-editor .cm-activeLine {
+  background: var(--accent-tint-06) !important;
+}
+
+.editor__md-wrap .cm-editor .cm-activeLineGutter {
+  background: transparent !important;
+  color: var(--color-accent) !important;
+}
+
+.editor__md-wrap .cm-editor .cm-selectionBackground,
+.editor__md-wrap .cm-editor .cm-content ::selection {
+  background: var(--accent-tint-25) !important;
+}
+
+.editor__md-wrap .cm-editor .cm-cursor {
+  border-left-color: var(--color-accent) !important;
+}
+
+/* resize 手柄、下拉菜单、表格选择器跟随主题 */
+.editor__md-wrap .md-editor-resize-operate {
+  background: transparent !important;
+}
+
+.editor__md-wrap .md-editor-dropdown {
+  background: var(--color-bg-deep) !important;
+  border: 1px solid var(--color-border) !important;
+}
+
+.editor__md-wrap .md-editor-table-shape-col-default {
+  background: var(--glass-bg-12) !important;
+  border-color: var(--color-border) !important;
+}

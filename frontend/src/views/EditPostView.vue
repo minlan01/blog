@@ -14,6 +14,7 @@
           <h1 class="editor__title">编辑文章</h1>
         </div>
         <div class="editor__header-actions">
+          <EditorSaveBadge :status="saveStatus" :last-saved-at="lastSavedAt" @retry="saveDraft(true)" />
           <button class="editor__draft-btn" @click="handleSaveDraft" :disabled="submitting">
             {{ submitting ? '保存中...' : '保存草稿' }}
           </button>
@@ -32,8 +33,25 @@
         </div>
         <div class="editor__row">
           <div class="editor__field editor__field--half">
-            <label class="editor__label">链接别名 (slug)</label>
-            <input v-model="form.slug" type="text" class="editor__input" required />
+            <label class="editor__label">
+              链接别名 (slug)
+              <button
+                type="button"
+                class="editor__slug-toggle"
+                :class="{ 'is-auto': slugAuto }"
+                :aria-pressed="slugAuto"
+                @click="toggleSlugAuto"
+              >{{ slugAuto ? '自动' : '手动' }}</button>
+            </label>
+            <div class="editor__slug-row">
+              <input v-model="form.slug" type="text" class="editor__input" required @input="onSlugInput" />
+              <button type="button" class="editor__slug-refresh" title="根据标题重新生成" aria-label="根据标题重新生成链接别名" @click="regenerateSlug">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36" /><path d="M21 3v6h-6" />
+                </svg>
+              </button>
+            </div>
+            <p class="editor__hint">{{ slugHint }}</p>
           </div>
           <div class="editor__field editor__field--half">
             <label class="editor__label">分类</label>
@@ -103,7 +121,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { MdEditor } from 'md-editor-v3'
 import 'md-editor-v3/lib/style.css'
@@ -120,7 +138,10 @@ import { usePasteUpload } from '@/composables/usePasteUpload'
 import { useAutoSave } from '@/composables/useAutoSave'
 import { useTheme } from '@/composables/useTheme'
 import { calculateReadingTime } from '@/utils/readingTime'
+import { slugify, hasHan } from '@/utils/slugify'
+import { useLeaveGuard } from '@/composables/useLeaveGuard'
 import MediaPicker from '@/components/MediaPicker.vue'
+import EditorSaveBadge from '@/components/editor/EditorSaveBadge.vue'
 import type { Category } from '@/types/blog'
 
 const route = useRoute()
@@ -152,7 +173,7 @@ const form = ref({
 })
 
 // 自动保存草稿（按 post id 区分）
-const { loadDraft, clearDraft } = useAutoSave(`edit-post-${route.params.id}`, form)
+const { loadDraft, clearDraft, saveDraft, saveStatus, lastSavedAt, dirty, markClean } = useAutoSave(`edit-post-${route.params.id}`, form)
 const showDraftPrompt = ref(false)
 let draftData: any = null
 
@@ -180,6 +201,36 @@ function discardDraft() {
   clearDraft()
   showDraftPrompt.value = false
 }
+
+// 链接别名：默认保留服务端已有值（手动模式），可切到自动跟随标题
+const slugAuto = ref(false)
+
+watch(() => form.value.title, (title) => {
+  if (slugAuto.value) form.value.slug = slugify(title)
+})
+
+const slugHint = computed(() => {
+  if (!slugAuto.value) return '当前为手动指定，点「自动」可按标题重新生成'
+  if (hasHan(form.value.slug)) return '中文标题会生成中文链接（浏览器自动编码，可正常访问），建议手动改成英文'
+  return '根据标题自动生成，手动修改后停止跟随'
+})
+
+function onSlugInput() {
+  slugAuto.value = false
+}
+
+function toggleSlugAuto() {
+  slugAuto.value = !slugAuto.value
+  if (slugAuto.value) form.value.slug = slugify(form.value.title)
+}
+
+function regenerateSlug() {
+  slugAuto.value = true
+  form.value.slug = slugify(form.value.title)
+}
+
+// 有未保存到服务器的修改时，离开需确认
+useLeaveGuard(() => dirty.value)
 
 // Enable paste/drag image upload in the editor
 const contentRef = computed({
@@ -210,6 +261,7 @@ async function loadPost() {
       tag_ids: post.tags?.map((t: any) => t.id) || [],
       status: post.status || 'draft',
     }
+    markClean()
     // 加载完服务端数据后检查是否有本地草稿
     checkDraftAfterLoad()
   } catch (e: any) {
@@ -291,6 +343,7 @@ async function handleSubmit(status: 'draft' | 'published') {
     }
     await http.put(`/admin/posts/${postIdNum.value}`, payload)
     form.value.status = status
+    markClean()
     clearDraft()
     if (status === 'published') {
       router.push(`/posts/${form.value.slug}`)

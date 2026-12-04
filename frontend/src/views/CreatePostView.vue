@@ -14,6 +14,7 @@
           <h1 class="editor__title">写文章</h1>
         </div>
         <div class="editor__header-actions">
+          <EditorSaveBadge :status="saveStatus" :last-saved-at="lastSavedAt" @retry="saveDraft(true)" />
           <button class="editor__draft-btn" @click="handleSubmit('draft')" :disabled="submitting">
             {{ submitting ? '保存中...' : '存草稿' }}
           </button>
@@ -31,8 +32,25 @@
         </div>
         <div class="editor__row">
           <div class="editor__field editor__field--half">
-            <label class="editor__label">链接别名 (slug)</label>
-            <input v-model="form.slug" type="text" class="editor__input" placeholder="url-friendly-slug" required />
+            <label class="editor__label">
+              链接别名 (slug)
+              <button
+                type="button"
+                class="editor__slug-toggle"
+                :class="{ 'is-auto': slugAuto }"
+                :aria-pressed="slugAuto"
+                @click="toggleSlugAuto"
+              >{{ slugAuto ? '自动' : '手动' }}</button>
+            </label>
+            <div class="editor__slug-row">
+              <input v-model="form.slug" type="text" class="editor__input" placeholder="url-friendly-slug" required @input="onSlugInput" />
+              <button type="button" class="editor__slug-refresh" title="根据标题重新生成" aria-label="根据标题重新生成链接别名" @click="regenerateSlug">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36" /><path d="M21 3v6h-6" />
+                </svg>
+              </button>
+            </div>
+            <p class="editor__hint">{{ slugHint }}</p>
           </div>
           <div class="editor__field editor__field--half">
             <label class="editor__label">分类</label>
@@ -118,7 +136,10 @@ import { usePasteUpload } from '@/composables/usePasteUpload'
 import { useAutoSave } from '@/composables/useAutoSave'
 import { useTheme } from '@/composables/useTheme'
 import { calculateReadingTime } from '@/utils/readingTime'
+import { slugify, hasHan } from '@/utils/slugify'
+import { useLeaveGuard } from '@/composables/useLeaveGuard'
 import MediaPicker from '@/components/MediaPicker.vue'
+import EditorSaveBadge from '@/components/editor/EditorSaveBadge.vue'
 import type { Category } from '@/types/blog'
 
 const route = useRoute()
@@ -147,7 +168,7 @@ const form = ref({
 })
 
 // 自动保存草稿到 localStorage
-const { loadDraft, clearDraft } = useAutoSave('create-post', form)
+const { loadDraft, clearDraft, saveDraft, saveStatus, lastSavedAt, dirty, markClean } = useAutoSave('create-post', form)
 const hasDraftRestored = ref(false)
 const showDraftPrompt = ref(false)
 let draftData: any = null
@@ -172,16 +193,35 @@ function discardDraft() {
   showDraftPrompt.value = false
 }
 
+const slugAuto = ref(true)
+
 watch(() => form.value.title, (title) => {
-  const generated = title
-    .toLowerCase()
-    .replace(/[^\w\s\u4e00-\u9fff-]/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .slice(0, 200)
-    .replace(/^-|-$/g, '')
-  form.value.slug = generated || `post-${Date.now()}`
+  if (slugAuto.value) form.value.slug = slugify(title)
 })
+
+const slugHint = computed(() => {
+  if (!slugAuto.value) return '已手动指定，点「自动」可重新跟随标题'
+  if (!form.value.slug) return '根据标题自动生成'
+  if (hasHan(form.value.slug)) return '中文标题会生成中文链接（浏览器自动编码，可正常访问），建议手动改成英文'
+  return '根据标题自动生成，手动修改后停止跟随'
+})
+
+function onSlugInput() {
+  slugAuto.value = false
+}
+
+function toggleSlugAuto() {
+  slugAuto.value = !slugAuto.value
+  if (slugAuto.value) form.value.slug = slugify(form.value.title)
+}
+
+function regenerateSlug() {
+  slugAuto.value = true
+  form.value.slug = slugify(form.value.title)
+}
+
+// 有未保存到服务器的修改时，离开需确认
+useLeaveGuard(() => dirty.value)
 
 // Enable paste/drag image upload in the editor
 const contentRef = computed({
@@ -258,6 +298,7 @@ async function handleSubmit(status: 'published' | 'draft') {
       reading_time: calculateReadingTime(form.value.content_markdown),
     }
     const { data } = await http.post('/admin/posts', payload)
+    markClean()
     clearDraft()
     router.push(`/posts/${data.slug}`)
   } catch (e: any) {
