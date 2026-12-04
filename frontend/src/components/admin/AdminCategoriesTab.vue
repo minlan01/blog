@@ -29,16 +29,16 @@
         </thead>
         <tbody>
           <tr v-for="cat in categories" :key="cat.id">
-            <td>{{ cat.id }}</td>
-            <td>
+            <td data-label="ID">{{ cat.id }}</td>
+            <td data-label="名称">
               <input v-if="editingCat?.id === cat.id" v-model="editingCat.name" class="admin-input admin-input--inline" @keyup.enter="handleSaveCategory(cat.id)" @keyup.escape="editingCat = null" />
               <span v-else>{{ cat.name }}</span>
             </td>
-            <td>
+            <td data-label="Slug">
               <input v-if="editingCat?.id === cat.id" v-model="editingCat.slug" class="admin-input admin-input--inline" @keyup.enter="handleSaveCategory(cat.id)" @keyup.escape="editingCat = null" />
               <span v-else>{{ cat.slug }}</span>
             </td>
-            <td>
+            <td data-label="描述">
               <input v-if="editingCat?.id === cat.id" v-model="editingCat.description" class="admin-input admin-input--inline" placeholder="描述（可选）" @keyup.enter="handleSaveCategory(cat.id)" @keyup.escape="editingCat = null" />
               <span v-else>{{ cat.description ?? '-' }}</span>
             </td>

@@ -36,13 +36,13 @@
             <tr v-for="post in posts" :key="post.id">
               <td><input type="checkbox" :checked="selectedPostIds.has(post.id)" @change="togglePostSelect(post.id)" /></td>
               <td class="admin-table__title">{{ post.title }}</td>
-              <td>{{ post.category?.name ?? '-' }}</td>
-              <td>
+              <td data-label="分类">{{ post.category?.name ?? '-' }}</td>
+              <td data-label="状态">
                 <span class="admin-page__badge" :class="post.status === 'published' ? 'admin-page__badge--approved' : 'admin-page__badge--draft'">
                   {{ post.status === 'published' ? '已发布' : '草稿' }}
                 </span>
               </td>
-              <td>
+              <td data-label="精选">
                 <div style="display:flex;align-items:center;gap:6px;">
                   <label class="admin-toggle" :title="post.is_featured ? '取消精选' : '设为精选（显示在首页）'">
                     <input type="checkbox" :checked="post.is_featured" @change="toggleFeatured(post)" />
@@ -60,14 +60,14 @@
                   />
                 </div>
               </td>
-              <td class="admin-table__date">{{ formatDate(post.published_at) }}</td>
+              <td class="admin-table__date" data-label="发布日期">{{ formatDate(post.published_at) }}</td>
               <td class="admin-table__actions">
                 <button class="admin-btn admin-btn--edit" @click="$router.push(`/edit-post/${post.slug}`)">编辑</button>
                 <button class="admin-btn admin-btn--delete" @click="emit('delete', 'post', post.id, post.title)">删除</button>
               </td>
             </tr>
             <tr v-if="!posts.length">
-              <td colspan="6" class="admin-table__empty">暂无文章</td>
+              <td colspan="7" class="admin-table__empty">暂无文章</td>
             </tr>
           </tbody>
         </table>

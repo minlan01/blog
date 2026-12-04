@@ -21,19 +21,19 @@
         </thead>
         <tbody>
           <tr v-for="link in friendLinks" :key="link.id">
-            <td>
+            <td data-label="名称">
               <input v-if="editingLink?.id === link.id" v-model="editingLink.name" class="admin-input admin-input--inline" @keyup.enter="handleSaveLink(link.id)" @keyup.escape="editingLink = null" />
               <span v-else>{{ link.name }}</span>
             </td>
-            <td>
+            <td data-label="URL">
               <input v-if="editingLink?.id === link.id" v-model="editingLink.url" class="admin-input admin-input--inline" style="font-family:var(--font-mono);font-size:0.82rem;" @keyup.enter="handleSaveLink(link.id)" @keyup.escape="editingLink = null" />
               <span v-else style="font-family:var(--font-mono);font-size:0.82rem;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;">{{ link.url }}</span>
             </td>
-            <td>
+            <td data-label="分类">
               <input v-if="editingLink?.id === link.id" v-model="editingLink.category" class="admin-input admin-input--inline" style="max-width:100px" @keyup.enter="handleSaveLink(link.id)" @keyup.escape="editingLink = null" />
               <span v-else>{{ link.category }}</span>
             </td>
-            <td>
+            <td data-label="排序">
               <input v-if="editingLink?.id === link.id" v-model.number="editingLink.sort_order" type="number" class="admin-input admin-input--inline" style="max-width:60px" @keyup.enter="handleSaveLink(link.id)" @keyup.escape="editingLink = null" />
               <span v-else>{{ link.sort_order }}</span>
             </td>

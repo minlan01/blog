@@ -25,9 +25,11 @@
         />
       </div>
 
-      <!-- No-cover placeholder -->
-      <div v-else class="card__no-cover">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      <!-- No-cover placeholder：无封面时用铅格纸 + 标题首字做视觉锚点 -->
+      <div v-else class="card__no-cover" aria-hidden="true">
+        <span class="card__no-cover-kicker">{{ post.category?.name || 'note' }}</span>
+        <svg class="card__no-cover-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <span class="card__no-cover-mark">{{ coverMark }}</span>
       </div>
 
       <!-- Content -->
@@ -53,13 +55,21 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { PostSummary } from '@/types/blog'
 
-defineProps<{
+const props = defineProps<{
   post: PostSummary
   index?: number
 }>()
+
+// 无封面时取标题首两个字做版式锚点
+const coverMark = computed(() => {
+  const title = (props.post.title || '').trim()
+  if (!title) return '//'
+  const chars = Array.from(title.replace(/\s+/g, ''))
+  return chars.slice(0, 2).join('')
+})
 
 const cardRef = ref<HTMLElement | null>(null)
 const mx = ref(0)
@@ -230,16 +240,60 @@ function formatDate(value: string) {
 
 /* ── No-cover ── */
 .card__no-cover {
+  position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  background:
-    radial-gradient(circle at 30% 50%, var(--accent-tint-06) 0%, transparent 60%),
-    radial-gradient(circle at 70% 80%, rgba(167, 139, 250, 0.04) 0%, transparent 50%);
+  align-items: flex-end;
+  padding: 12px 16px 14px;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  background-color: var(--color-bg-soft);
+  background-image:
+    radial-gradient(circle at 18% 12%, var(--accent-tint-10, rgba(217, 119, 6, 0.10)) 0%, transparent 55%),
+    linear-gradient(135deg, rgba(128, 128, 128, 0.06), transparent 65%),
+    repeating-linear-gradient(0deg, var(--color-border) 0 1px, transparent 1px 26px),
+    repeating-linear-gradient(90deg, var(--color-border) 0 1px, transparent 1px 26px);
+  background-size: auto, auto, auto, auto;
+}
+
+.card__no-cover-kicker {
+  position: absolute;
+  top: 10px;
+  left: 16px;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  opacity: 0.75;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card__no-cover-icon {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  opacity: 0.28;
+}
+
+.card__no-cover-mark {
+  font-family: var(--font-mono);
+  font-size: clamp(2rem, 5.2vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
   color: var(--color-accent);
-  opacity: 0.35;
+  opacity: 0.22;
+  transition: opacity 0.4s ease, transform 0.5s var(--ease-out, ease);
+}
+
+.card:hover .card__no-cover-mark {
+  opacity: 0.34;
+  transform: translateY(-2px);
 }
 
 /* ── Body ── */

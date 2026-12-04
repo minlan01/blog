@@ -311,6 +311,16 @@ async function handlePublish() {
 }
 
 onMounted(async () => {
+  // 整页刷新时用户信息是异步恢复的，先等会话就绪再判定权限
+  await authStore.ensureUser()
+  if (!authStore.isLoggedIn) {
+    router.replace({ name: 'login', query: { redirect: route.fullPath } })
+    return
+  }
+  if (!authStore.user) {
+    toast.error('无法验证登录状态，请刷新页面重试')
+    return
+  }
   if (!authStore.isAdmin) {
     router.push('/')
     return

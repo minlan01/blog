@@ -103,7 +103,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { MdEditor } from 'md-editor-v3'
 import 'md-editor-v3/lib/style.css'
 import { setupMdEditorExtensions, isNarrowScreen } from '@/utils/mdEditorConfig'
@@ -121,6 +121,7 @@ import { calculateReadingTime } from '@/utils/readingTime'
 import MediaPicker from '@/components/MediaPicker.vue'
 import type { Category } from '@/types/blog'
 
+const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 const toast = useToastStore()
@@ -267,6 +268,16 @@ async function handleSubmit(status: 'published' | 'draft') {
 }
 
 onMounted(async () => {
+  // 整页刷新时用户信息是异步恢复的，先等会话就绪再判定权限
+  await authStore.ensureUser()
+  if (!authStore.isLoggedIn) {
+    router.replace({ name: 'login', query: { redirect: route.fullPath } })
+    return
+  }
+  if (!authStore.user) {
+    toast.error('无法验证登录状态，请刷新页面重试')
+    return
+  }
   if (!authStore.isAdmin) {
     router.push('/')
     return

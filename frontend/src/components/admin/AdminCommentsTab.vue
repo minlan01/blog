@@ -15,15 +15,15 @@
         </thead>
         <tbody>
           <tr v-for="comment in adminComments" :key="comment.id">
-            <td>{{ comment.id }}</td>
-            <td>{{ comment.author_name || '匿名' }}</td>
+            <td data-label="ID">{{ comment.id }}</td>
+            <td data-label="作者">{{ comment.author_name || '匿名' }}</td>
             <td class="admin-table__title">{{ comment.content }}</td>
-            <td>
+            <td data-label="状态">
               <span class="admin-page__badge" :class="comment.is_approved ? 'admin-page__badge--approved' : 'admin-page__badge--pending'">
                 {{ comment.is_approved ? '已审核' : '待审核' }}
               </span>
             </td>
-            <td class="admin-table__date">{{ formatDate(comment.created_at) }}</td>
+            <td class="admin-table__date" data-label="时间">{{ formatDate(comment.created_at) }}</td>
             <td class="admin-table__actions">
               <button
                 v-if="!comment.is_approved"

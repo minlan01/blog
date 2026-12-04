@@ -28,12 +28,12 @@
         </thead>
         <tbody>
           <tr v-for="tag in tags" :key="tag.id">
-            <td>{{ tag.id }}</td>
-            <td>
+            <td data-label="ID">{{ tag.id }}</td>
+            <td data-label="名称">
               <input v-if="editingTag?.id === tag.id" v-model="editingTag.name" class="admin-input admin-input--inline" @keyup.enter="handleSaveTag(tag.id)" @keyup.escape="editingTag = null" />
               <span v-else>{{ tag.name }}</span>
             </td>
-            <td>
+            <td data-label="Slug">
               <input v-if="editingTag?.id === tag.id" v-model="editingTag.slug" class="admin-input admin-input--inline" @keyup.enter="handleSaveTag(tag.id)" @keyup.escape="editingTag = null" />
               <span v-else>{{ tag.slug }}</span>
             </td>

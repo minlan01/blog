@@ -13,8 +13,8 @@
 
     <div v-if="!adminMessagesLoaded" class="admin-page__loading">加载中...</div>
     <div v-else-if="filteredMessages.length === 0" class="admin-table__empty">暂无留言</div>
-    <div v-else class="admin-table-wrap" style="overflow-x: auto; -webkit-overflow-scrolling: touch;">
-      <table class="admin-table" style="min-width: 800px;">
+    <div v-else class="admin-table-wrap">
+      <table class="admin-table">
         <thead>
           <tr>
             <th>ID</th>
@@ -29,16 +29,16 @@
         <tbody>
           <template v-for="msg in filteredMessages" :key="msg.id">
             <tr>
-              <td>{{ msg.id }}</td>
-              <td>{{ msg.name }}</td>
-              <td class="admin-table__date">{{ msg.email || '-' }}</td>
+              <td data-label="ID">{{ msg.id }}</td>
+              <td data-label="昵称">{{ msg.name }}</td>
+              <td class="admin-table__date" data-label="邮箱">{{ msg.email || '-' }}</td>
               <td class="admin-table__title">{{ msg.content }}</td>
-              <td>
+              <td data-label="状态">
                 <span class="msg-status" :class="`msg-status--${msg.status || 'pending'}`">
                   {{ statusLabel(msg.status) }}
                 </span>
               </td>
-              <td class="admin-table__date">{{ formatDate(msg.created_at) }}</td>
+              <td class="admin-table__date" data-label="时间">{{ formatDate(msg.created_at) }}</td>
               <td class="admin-table__actions">
                 <button
                   v-if="msg.status !== 'approved'"

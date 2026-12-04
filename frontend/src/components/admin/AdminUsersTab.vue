@@ -15,9 +15,9 @@
         </thead>
         <tbody>
           <tr v-for="user in users" :key="user.id">
-            <td>{{ user.id }}</td>
+            <td data-label="ID">{{ user.id }}</td>
             <td class="admin-table__title">{{ user.username }}</td>
-            <td>
+            <td data-label="头像">
               <img
                 v-if="user.avatar"
                 :src="user.avatar"
@@ -28,7 +28,7 @@
                 {{ user.username.charAt(0).toUpperCase() }}
               </div>
             </td>
-            <td>
+            <td data-label="角色">
               <select
                 v-if="user.role !== 'super_admin'"
                 class="admin-input"
@@ -41,7 +41,7 @@
                 🔒 super_admin
               </span>
             </td>
-            <td class="admin-table__date">{{ formatDate(user.created_at) }}</td>
+            <td class="admin-table__date" data-label="注册时间">{{ formatDate(user.created_at) }}</td>
             <td class="admin-table__actions">
               <button
                 class="admin-btn admin-btn--edit"

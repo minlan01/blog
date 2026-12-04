@@ -283,6 +283,11 @@ async function confirmDelete() {
 @media (max-width: 768px) {
   .admin-body {
     flex-direction: column;
+    align-items: stretch;
+  }
+
+  .admin-content {
+    width: 100%;
   }
 
   .admin-sidebar {
@@ -1058,19 +1063,99 @@ async function confirmDelete() {
     flex-direction: column;
   }
 
+  /* 窄屏：表格改为卡片列表，避免横向滚动与列被截断 */
   .admin-page :deep(.admin-table-wrap) {
-    overflow-x: auto;
+    overflow-x: visible;
     -webkit-overflow-scrolling: touch;
   }
 
   .admin-page :deep(.admin-table) {
-    min-width: 600px;
+    min-width: 0;
+    display: block;
+    border: none;
+    background: none;
   }
 
-  .admin-page :deep(.admin-table th),
+  .admin-page :deep(.admin-table thead) {
+    display: none;
+  }
+
+  .admin-page :deep(.admin-table tbody) {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .admin-page :deep(.admin-table tr) {
+    display: block;
+    padding: 10px 12px;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-md);
+    background: var(--glass-bg-08);
+  }
+
   .admin-page :deep(.admin-table td) {
-    padding: 10px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: auto;
+    padding: 5px 0;
+    border: none;
     font-size: 0.82rem;
+    text-align: right;
+    word-break: break-word;
+  }
+
+  .admin-page :deep(.admin-table td::before) {
+    content: attr(data-label);
+    flex: none;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+    text-align: left;
+  }
+
+  /* 无 data-label 的单元格（勾选、操作）不需要左侧标签 */
+  .admin-page :deep(.admin-table td:not([data-label])::before) {
+    content: none;
+  }
+
+  .admin-page :deep(.admin-table td.admin-table__title) {
+    display: block;
+    padding: 0 0 6px;
+    font-size: 0.92rem;
+    font-weight: 650;
+    text-align: left;
+  }
+
+  .admin-page :deep(.admin-table td.admin-table__title::before) {
+    content: none;
+  }
+
+  .admin-page :deep(.admin-table td.admin-table__actions) {
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--color-border);
+    margin-top: 4px;
+  }
+
+  /* 勾选格单独一行，便于点选整卡 */
+  .admin-page :deep(.admin-table td:has(> input[type="checkbox"]):not(.admin-table__title)) {
+    padding: 0;
+    justify-content: flex-start;
+  }
+
+  .admin-page :deep(.admin-table__empty) {
+    text-align: center;
+  }
+
+  .admin-page :deep(.admin-table__reply-row td) {
+    display: block;
+    text-align: left;
   }
 }
 </style>

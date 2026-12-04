@@ -31,6 +31,12 @@
       <button class="music-widget__fab-expand" @click="expand" title="展开播放列表">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
       </button>
+      <!-- 窄屏：整组收成一个圆形按钮，避免压住正文 -->
+      <button class="music-widget__fab-mobile" @click="expand" :title="playing ? '正在播放 · 打开播放器' : '打开播放器'" aria-label="打开播放器">
+        <svg v-if="!playing" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>
+        <span v-if="playing" class="music-widget__fab-pulse"></span>
+      </button>
     </div>
 
     <!-- 展开态：遮罩 + 面板（v-show 保持 DOM 存在） -->
@@ -232,18 +238,17 @@ onMounted(() => {
   pointer-events: none;
 }
 
-@media (max-width: 768px) {
-  .music-widget {
-    left: 12px;
-    bottom: 12px;
-  }
-}
-
 .music-widget__fab-group,
 .music-widget__fab,
 .music-widget__fab-sm,
-.music-widget__fab-expand {
+.music-widget__fab-expand,
+.music-widget__fab-mobile {
   pointer-events: auto;
+}
+
+/* 窄屏专用圆形入口：默认隐藏，窄屏媒体查询里再显示 */
+.music-widget__fab-mobile {
+  display: none;
 }
 
 /* audio 元素完全隐藏，不占空间不拦截事件 */
@@ -583,9 +588,56 @@ onMounted(() => {
 }
 
 @media (max-width: 768px) {
+  .music-widget {
+    left: 12px;
+    bottom: 12px;
+  }
+
+  /* 折叠态只留一个 46px 圆钮，不再横向铺开压住正文 */
+  .music-widget__fab-group {
+    padding: 0;
+    gap: 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .music-widget__fab,
+  .music-widget__fab-sm,
+  .music-widget__fab-expand,
+  .music-widget__fab-divider {
+    display: none;
+  }
+
+  .music-widget__fab-mobile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: 1px solid var(--glass-border);
+    background: var(--glass-card-bg);
+    backdrop-filter: var(--glass-card-blur) saturate(var(--glass-card-saturate));
+    -webkit-backdrop-filter: var(--glass-card-blur) saturate(var(--glass-card-saturate));
+    box-shadow: var(--glass-card-shadow);
+    color: var(--color-text-soft);
+    cursor: pointer;
+    transition: transform 0.2s ease, color 0.2s ease;
+  }
+
+  .music-widget__fab-mobile:active {
+    transform: scale(0.94);
+  }
+
   .music-widget__panel {
     width: calc(100vw - 32px);
     max-height: 70vh;
+    padding: var(--space-lg);
+    border-radius: var(--radius-lg);
   }
 }
 </style>
