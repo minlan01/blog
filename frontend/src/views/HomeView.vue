@@ -15,6 +15,40 @@
     <Transition name="content-reveal">
       <div v-if="entered" class="home__body">
 
+        <!-- Hero：封面式开场，给首页一个 h1 与主视觉 -->
+        <header class="home__hero">
+          <div class="home__hero-copy">
+            <p class="home__hero-eyebrow">
+              <span class="home__hero-dot" aria-hidden="true"></span>
+              {{ heroRole }}<template v-if="heroLocation"> · {{ heroLocation }}</template>
+            </p>
+            <h1 class="home__hero-title">
+              <span class="home__hero-title-main">{{ heroName }}</span>
+              <span v-if="heroTail" class="home__hero-title-tail">{{ heroTail }}</span>
+            </h1>
+            <p class="home__hero-lede">{{ heroLede }}</p>
+          </div>
+
+          <dl class="home__hero-index">
+            <div class="home__hero-stat">
+              <dd class="home__hero-stat-num">{{ String(allPosts.length).padStart(2, '0') }}</dd>
+              <dt class="home__hero-stat-label">POSTS</dt>
+            </div>
+            <div class="home__hero-stat">
+              <dd class="home__hero-stat-num">{{ String(categories.length).padStart(2, '0') }}</dd>
+              <dt class="home__hero-stat-label">CATEGORIES</dt>
+            </div>
+            <div class="home__hero-stat">
+              <dd class="home__hero-stat-num">{{ String(tags.length).padStart(2, '0') }}</dd>
+              <dt class="home__hero-stat-label">TAGS</dt>
+            </div>
+            <div class="home__hero-stat">
+              <dd class="home__hero-stat-num">{{ lastUpdateDate || '—' }}</dd>
+              <dt class="home__hero-stat-label">LAST UPDATE</dt>
+            </div>
+          </dl>
+        </header>
+
         <!-- 主网格：文章列表 + 右侧边栏 -->
         <div class="home__grid-wrap">
           <div class="home__grid">
@@ -112,6 +146,19 @@ const categories = ref<Category[]>([])
 const tags = ref<Tag[]>([])
 const loadError = ref(false)
 
+// ── Hero 文案：全部取自站点档案，无硬编码内容 ──
+const heroName = computed(() => profile.value?.display_name || profile.value?.site_name || '我的博客')
+const heroTail = computed(() => {
+  const site = profile.value?.site_name || ''
+  const name = profile.value?.display_name
+  return name && site.startsWith(name) ? site.slice(name.length) : ''
+})
+const heroRole = computed(() => profile.value?.about_role || '个人技术笔记')
+const heroLocation = computed(() => profile.value?.location || '')
+const heroLede = computed(
+  () => profile.value?.intro_text || profile.value?.hero_subtitle || '记录技术、思考与实践。'
+)
+
 const lastUpdateDate = computed(() => {
   if (!allPosts.value.length) return ''
   const latest = allPosts.value.reduce((a, b) =>
@@ -189,6 +236,152 @@ onMounted(() => {
   min-height: 100vh;
   padding-top: var(--space-xl);
   padding-bottom: var(--space-2xl);
+}
+
+/* ========================================
+   Hero — 封面式开场（全站首页唯一的 h1）
+   ======================================== */
+
+.home__hero {
+  width: min(var(--content-width), calc(100% - 48px));
+  margin: 0 auto;
+  padding: clamp(20px, 4vw, 48px) 0 clamp(20px, 3vw, 32px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 24px clamp(24px, 4vw, 64px);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.home__hero-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.home__hero-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-glow);
+  flex: none;
+}
+
+.home__hero-title {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.home__hero-title-main {
+  display: block;
+  font-family: var(--font-display);
+  font-size: clamp(2.35rem, 5.2vw, 3.5rem);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  color: var(--color-text-heading);
+}
+
+.home__hero-title-tail {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: clamp(0.95rem, 1.5vw, 1.2rem);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: var(--color-text-soft);
+  opacity: 0.85;
+}
+
+.home__hero-lede {
+  margin: 18px 0 0;
+  max-width: 46ch;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--color-text-soft);
+}
+
+.home__hero-index {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 10px clamp(20px, 2.6vw, 36px);
+  margin: 0;
+}
+
+.home__hero-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.home__hero-stat-num {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.3rem, 2vw, 1.7rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-heading);
+}
+
+.home__hero-stat-label {
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  letter-spacing: 0.13em;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+@keyframes hero-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+.home__hero-copy > * {
+  animation: hero-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.home__hero-copy > *:nth-child(2) { animation-delay: 0.06s; }
+.home__hero-copy > *:nth-child(3) { animation-delay: 0.12s; }
+
+.home__hero-index {
+  animation: hero-rise 0.8s 0.18s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home__hero-copy > *,
+  .home__hero-index {
+    animation: none;
+  }
+}
+
+@media (max-width: 960px) {
+  .home__hero {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 20px;
+  }
+
+  .home__hero-index {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .home__hero-index {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
+  }
 }
 
 /* ========================================
@@ -362,7 +555,7 @@ onMounted(() => {
   }
 
   .home__sidebar {
-    order: -1;
+    order: 1;
   }
 
   .home__sidebar-sticky {
@@ -374,6 +567,10 @@ onMounted(() => {
   .home__grid-wrap {
     width: calc(100% - 32px);
   }
+
+  .home__hero {
+    width: calc(100% - 32px);
+  }
 }
 
 @media (max-width: 640px) {
@@ -381,7 +578,8 @@ onMounted(() => {
     padding-top: var(--space-md);
   }
 
-  .home__grid-wrap {
+  .home__grid-wrap,
+  .home__hero {
     width: calc(100% - 24px);
   }
 

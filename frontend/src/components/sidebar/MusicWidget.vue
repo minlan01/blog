@@ -1,5 +1,8 @@
 <template>
-  <div class="music-widget" :class="{ 'music-widget--collapsed': !expanded }">
+  <div
+    class="music-widget"
+    :class="{ 'music-widget--collapsed': !expanded, 'music-widget--dragging': dragging }"
+  >
     <!-- audio 永远存在于 DOM 中，不受面板展开/收起影响 -->
     <audio
       ref="audioEl"
@@ -14,8 +17,18 @@
       @pause="playing = false"
     ></audio>
 
-    <!-- 折叠态：上一首 / 播放暂停 / 下一首 / 展开 -->
-    <div v-if="!expanded" class="music-widget__fab-group">
+    <!-- 折叠态：上一首 / 播放暂停 / 下一首 / 展开（可拖动到任意位置，双击回位） -->
+    <div
+      v-if="!expanded"
+      ref="fabGroupEl"
+      class="music-widget__fab-group"
+      draggable="false"
+      :style="{ '--mw-dx': dragDX + 'px', '--mw-dy': dragDY + 'px' }"
+      :title="moved ? '拖动可移动 · 双击回位' : '拖动可移动'"
+      @pointerdown="onDragStart"
+      @click.capture="onGroupClickCapture"
+      @dblclick.self="resetPos"
+    >
       <button class="music-widget__fab-sm" @click="playPrev" title="上一首" :disabled="tracks.length <= 1">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
       </button>
@@ -45,6 +58,10 @@
       <div class="music-widget__header">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
         <span>音乐</span>
+        <button v-if="moved" class="music-widget__reset" @click="resetPos" title="播放器回到左下角">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+          <span>回位</span>
+        </button>
         <button class="music-widget__close" @click="collapse" title="收起">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
@@ -101,7 +118,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getMusicTracks, type MusicTrack } from '@/api/admin'
 
 const tracks = ref<MusicTrack[]>([])
@@ -117,6 +134,137 @@ const audioEl = ref<HTMLAudioElement | null>(null)
 
 const currentTrack = computed(() => tracks.value[currentIndex.value] || null)
 const progressPercent = computed(() => duration.value > 0 ? (currentTime.value / duration.value) * 100 : 0)
+
+/* ---------- 折叠态播放器：自由拖动 + 位置记忆 ---------- */
+const POS_KEY = 'blog-music-widget-pos-v1'
+const EDGE = 8
+const fabGroupEl = ref<HTMLElement | null>(null)
+const dragDX = ref(0)
+const dragDY = ref(0)
+const dragging = ref(false)
+const moved = computed(() => Math.abs(dragDX.value) > 0.5 || Math.abs(dragDY.value) > 0.5)
+
+let startX = 0
+let startY = 0
+let baseDX = 0
+let baseDY = 0
+let dragMoved = false
+let suppressClickUntil = 0
+
+// 把偏移量限制在视口内（以未位移的原位为基准）
+function clampOffset(el: HTMLElement, dx: number, dy: number) {
+  const rect = el.getBoundingClientRect()
+  const baseLeft = rect.left - dragDX.value
+  const baseTop = rect.top - dragDY.value
+  const w = el.offsetWidth || 1
+  const h = el.offsetHeight || 1
+  const minDX = EDGE - baseLeft
+  const maxDX = window.innerWidth - EDGE - w - baseLeft
+  const minDY = EDGE - baseTop
+  const maxDY = window.innerHeight - EDGE - h - baseTop
+  return {
+    dx: Math.min(Math.max(dx, minDX), Math.max(minDX, maxDX)),
+    dy: Math.min(Math.max(dy, minDY), Math.max(minDY, maxDY)),
+  }
+}
+
+function applyClamp() {
+  const el = fabGroupEl.value
+  if (!el || !moved.value) return
+  const c = clampOffset(el, dragDX.value, dragDY.value)
+  dragDX.value = c.dx
+  dragDY.value = c.dy
+}
+
+function savePos() {
+  try {
+    if (moved.value) {
+      localStorage.setItem(POS_KEY, JSON.stringify({ dx: Math.round(dragDX.value), dy: Math.round(dragDY.value) }))
+    } else {
+      localStorage.removeItem(POS_KEY)
+    }
+  } catch { /* 隐私模式下忽略 */ }
+}
+
+function restorePos() {
+  try {
+    const raw = localStorage.getItem(POS_KEY)
+    if (!raw) return
+    const pos = JSON.parse(raw) as { dx?: number; dy?: number }
+    if (typeof pos.dx === 'number' && typeof pos.dy === 'number') {
+      const c = clampOffset(fabGroupEl.value as HTMLElement, pos.dx, pos.dy)
+      dragDX.value = c.dx
+      dragDY.value = c.dy
+    }
+  } catch { /* 忽略损坏数据 */ }
+}
+
+function resetPos() {
+  dragDX.value = 0
+  dragDY.value = 0
+  savePos()
+}
+
+// 用 window 级监听而不是 setPointerCapture：捕获会把 click 重定向到胶囊本身，
+// 里面的播放/展开按钮就点不动了；window 监听对元素重建、指针移出边界都更稳。
+function onDragStart(e: PointerEvent) {
+  if (e.pointerType === 'mouse' && e.button !== 0) return
+  // 阻止浏览器把胶囊里的 SVG/按钮当成可拖拽对象（否则拖动几像素就会触发
+  // 原生 drag，浏览器随即发 pointercancel，把我们的拖动打断）
+  e.preventDefault()
+  fabGroupEl.value = e.currentTarget as HTMLElement
+  startX = e.clientX
+  startY = e.clientY
+  baseDX = dragDX.value
+  baseDY = dragDY.value
+  dragMoved = false
+  dragging.value = true
+  window.addEventListener('pointermove', onDragMove, { passive: true })
+  window.addEventListener('pointerup', onDragEnd)
+  window.addEventListener('pointercancel', onDragEnd)
+}
+
+function onDragMove(e: PointerEvent) {
+  if (!dragging.value) return
+  const dx = e.clientX - startX
+  const dy = e.clientY - startY
+  if (!dragMoved && Math.hypot(dx, dy) < 4) return
+  dragMoved = true
+  const el = fabGroupEl.value
+  if (!el) return
+  const c = clampOffset(el, baseDX + dx, baseDY + dy)
+  dragDX.value = c.dx
+  dragDY.value = c.dy
+}
+
+function removeDragListeners() {
+  window.removeEventListener('pointermove', onDragMove)
+  window.removeEventListener('pointerup', onDragEnd)
+  window.removeEventListener('pointercancel', onDragEnd)
+}
+
+function onDragEnd() {
+  if (!dragging.value) return
+  dragging.value = false
+  removeDragListeners()
+  if (dragMoved) {
+    // 拖完立刻松手会误触按钮，短暂吞掉这次 click
+    suppressClickUntil = performance.now() + 350
+    savePos()
+  }
+}
+
+function onGroupClickCapture(e: MouseEvent) {
+  if (performance.now() < suppressClickUntil) {
+    e.preventDefault()
+    e.stopPropagation()
+  }
+}
+
+function onViewportResize() {
+  applyClamp()
+  savePos()
+}
 
 async function loadTracks() {
   loading.value = true
@@ -218,13 +366,23 @@ function formatTime(s: number): string {
   return `${m}:${String(sec).padStart(2, '0')}`
 }
 
-// 监听 expanded 变化，收起时不停音乐
-watch(expanded, (val) => {
-  // 音乐继续播放，只是面板隐藏
+// 监听 expanded 变化，收起时不停音乐；重新出现时把位置夹回视口内
+watch(expanded, async (val) => {
+  if (val) return
+  await nextTick()
+  applyClamp()
 })
 
-onMounted(() => {
+onMounted(async () => {
   loadTracks()
+  await nextTick()
+  restorePos()
+  window.addEventListener('resize', onViewportResize)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', onViewportResize)
+  removeDragListeners()
 })
 </script>
 
@@ -271,6 +429,37 @@ onMounted(() => {
   backdrop-filter: var(--glass-card-blur) saturate(var(--glass-card-saturate));
   -webkit-backdrop-filter: var(--glass-card-blur) saturate(var(--glass-card-saturate));
   box-shadow: var(--glass-card-shadow);
+  /* 拖动：以左下角原位为基准做像素偏移，位置存 localStorage */
+  transform: translate3d(var(--mw-dx, 0px), var(--mw-dy, 0px), 0);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.music-widget__fab-group:hover {
+  border-color: var(--color-accent);
+}
+
+.music-widget--dragging .music-widget__fab-group {
+  cursor: grabbing;
+  border-color: var(--color-accent);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+  transition: none;
+}
+
+.music-widget__fab-group button,
+.music-widget__fab-group svg,
+.music-widget__fab-group img {
+  cursor: pointer;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.music-widget__fab-group svg {
+  pointer-events: none;
 }
 
 .music-widget__fab {
@@ -396,6 +585,34 @@ onMounted(() => {
   text-transform: uppercase;
   color: var(--color-text-muted);
   margin-bottom: var(--space-md);
+}
+
+.music-widget__reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.music-widget__reset:hover,
+.music-widget__reset:focus-visible {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.music-widget__reset + .music-widget__close {
+  margin-left: 4px;
 }
 
 .music-widget__close {

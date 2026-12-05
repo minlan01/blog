@@ -367,7 +367,7 @@ async function confirmDelete() {
 }
 
 .admin-page__title {
-  font-size: clamp(1.8rem, 4vw, 2.5rem);
+  font-size: var(--fs-h1);
   font-weight: 600;
   color: var(--color-text);
   margin: 0;

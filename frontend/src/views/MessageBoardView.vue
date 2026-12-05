@@ -390,7 +390,7 @@ onMounted(() => {
 }
 
 .message-board__title {
-  font-size: clamp(1.6rem, 3.5vw, 2.2rem);
+  font-size: var(--fs-h1);
   margin: var(--space-xs) 0;
 }
 

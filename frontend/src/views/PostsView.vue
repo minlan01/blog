@@ -188,7 +188,7 @@ onMounted(loadData)
 }
 
 .posts-page__title {
-  font-size: clamp(1.8rem, 4vw, 2.5rem);
+  font-size: var(--fs-h1);
   font-weight: 600;
   margin: 0 0 var(--space-lg);
   color: var(--color-text);

@@ -301,16 +301,17 @@ function formatDate(value: string) {
   flex: 1;
   display: flex;
   flex-direction: column;
-  padding: 8px 10px 10px;
-  gap: 2px;
+  padding: 12px 14px 14px;
+  gap: 6px;
 }
 
 .card__meta {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 5px;
-  font-size: 0.64rem;
+  gap: 6px;
+  font-size: var(--fs-meta);
+  letter-spacing: 0.01em;
   color: var(--color-text-muted);
 }
 
@@ -329,23 +330,25 @@ function formatDate(value: string) {
 
 .card__title {
   font-family: var(--font-display);
-  font-size: 0.82rem;
+  font-size: 1.0625rem;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.35;
+  letter-spacing: -0.008em;
   margin: 0;
   color: var(--color-text-heading);
   transition: color var(--duration-fast) ease;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  text-wrap: balance;
 }
 
 .card__summary {
-  margin: 1px 0 0;
-  font-size: 0.74rem;
+  margin: 2px 0 0;
+  font-size: 0.9375rem;
   color: var(--color-text-soft);
-  line-height: 1.55;
+  line-height: 1.65;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -361,11 +364,11 @@ function formatDate(value: string) {
 }
 
 .card__tag {
-  font-size: 0.58rem;
+  font-size: var(--fs-micro);
   color: var(--color-text-muted);
   background: var(--glass-bg-12);
   border: 1px solid var(--border-default);
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: var(--radius-full);
   transition: all var(--duration-fast) ease;
 }
@@ -388,7 +391,7 @@ function formatDate(value: string) {
   }
 
   .card__title {
-    font-size: 0.92rem;
+    font-size: 1rem;
   }
 
   /* 移动端关闭 3D 倾斜（触屏无 mousemove） */

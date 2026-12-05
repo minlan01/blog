@@ -322,7 +322,7 @@ watch(
 }
 
 .search-results__title {
-  font-size: clamp(1.4rem, 3vw, 1.8rem);
+  font-size: var(--fs-h1);
   margin: 0 0 var(--space-lg);
   color: var(--color-text-heading);
   word-break: break-word;
@@ -714,7 +714,7 @@ watch(
   }
 
   .search-results__title {
-    font-size: 1.25rem;
+    font-size: var(--fs-h2);
   }
 
   .search-results__item-summary {

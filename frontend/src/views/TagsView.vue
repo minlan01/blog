@@ -194,7 +194,7 @@ watch(view, (v) => {
 
 .tags-page__title {
   font-family: var(--font-display);
-  font-size: 1.8rem;
+  font-size: var(--fs-h1);
   font-weight: 800;
   color: var(--color-text-heading);
   letter-spacing: 0.05em;

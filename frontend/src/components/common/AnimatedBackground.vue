@@ -82,6 +82,12 @@ function init() {
 
     const isLight = theme.value === 'light'
 
+    // 浅色主题是纸面网格，不跑代码雨（Canvas 已由 CSS 隐藏，这里直接空转省 GPU）
+    if (isLight) {
+      animFrame = requestAnimationFrame(draw)
+      return
+    }
+
     ctx.fillStyle = isLight ? 'rgba(250, 247, 242, 0.05)' : 'rgba(10, 10, 10, 0.05)'
     ctx.fillRect(0, 0, el.width, el.height)
 
@@ -155,11 +161,16 @@ onUnmounted(() => {
   transition: opacity 0.8s ease;
 }
 
+[data-theme="light"] .bg__base {
+  background:
+    radial-gradient(120% 85% at 50% -12%, #fffefb 0%, #faf7f2 46%, #f3ecdf 100%);
+}
+
 [data-theme="light"] .bg__glow {
   opacity: 1;
   background:
-    radial-gradient(ellipse 80% 60% at 30% 40%, rgba(217, 119, 6, 0.10), transparent),
-    radial-gradient(ellipse 70% 50% at 75% 60%, rgba(245, 158, 11, 0.08), transparent);
+    radial-gradient(ellipse 62% 46% at 16% 10%, rgba(180, 83, 9, 0.07), transparent 62%),
+    radial-gradient(ellipse 58% 44% at 88% 82%, rgba(146, 64, 14, 0.05), transparent 62%);
 }
 
 .bg__rain {
@@ -180,14 +191,18 @@ onUnmounted(() => {
   pointer-events: none;
 }
 
+/* 浅色不要扫描线，换成纸面细网格（越往下越淡，像稿纸） */
+[data-theme="light"] .bg__rain {
+  display: none;
+}
+
 [data-theme="light"] .bg__scanline {
-  background: repeating-linear-gradient(
-    0deg,
-    transparent,
-    transparent 2px,
-    rgba(0, 0, 0, 0.008) 2px,
-    rgba(0, 0, 0, 0.008) 4px
-  );
+  background-image:
+    linear-gradient(to right, rgba(120, 96, 64, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(120, 96, 64, 0.045) 1px, transparent 1px);
+  background-size: 64px 64px, 64px 64px;
+  -webkit-mask-image: radial-gradient(125% 100% at 50% 0%, #000 0%, rgba(0, 0, 0, 0.5) 62%, transparent 100%);
+  mask-image: radial-gradient(125% 100% at 50% 0%, #000 0%, rgba(0, 0, 0, 0.5) 62%, transparent 100%);
 }
 
 @media (max-width: 768px) {
