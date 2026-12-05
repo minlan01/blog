@@ -110,6 +110,49 @@
         </div>
       </section>
 
+      <div class="about__divider"></div>
+
+      <section class="about__section">
+        <div class="about__section-label">
+          <span>05</span>
+          <h2>授权说明</h2>
+        </div>
+        <div class="about__license-grid">
+          <article class="about__license">
+            <span>CODE</span>
+            <h3>PolyForm Noncommercial 1.0.0</h3>
+            <p>
+              本站程序代码（Vue 3 前端、FastAPI 后端、脚本与配置）采用非商业许可：
+              可自由阅读、学习、修改与再分发，但<strong>任何商业使用均不被许可</strong>。
+            </p>
+            <a
+              class="about__license-link"
+              href="https://polyformproject.org/licenses/noncommercial/1.0.0"
+              target="_blank"
+              rel="noopener"
+            >查看协议全文 →</a>
+          </article>
+          <article class="about__license">
+            <span>CONTENT</span>
+            <h3>CC BY-NC-SA 4.0</h3>
+            <p>
+              站内原创文章与图片采用「署名—非商业性使用—相同方式共享」协议：
+              转载须署名并保留原文链接，不得用于商业目的，修改后的作品须以相同方式共享。
+            </p>
+            <a
+              class="about__license-link"
+              href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh"
+              target="_blank"
+              rel="noopener"
+            >查看协议全文 →</a>
+          </article>
+        </div>
+        <p class="about__license-note">
+          商业使用（含商用部署、二次销售、SaaS 化）需另行取得书面授权，请联系
+          <a :href="`mailto:${profile?.email || '746408662@qq.com'}`">{{ profile?.email || '746408662@qq.com' }}</a>。
+        </p>
+      </section>
+
       <footer class="about__footer">
         <span>// Thanks for visiting.</span>
       </footer>
@@ -495,6 +538,84 @@ const techStackItems = computed(() => {
   font-size: 0.84rem;
   font-weight: 650;
   text-align: center;
+}
+
+.about__license-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+  margin-top: var(--space-xl);
+}
+
+.about__license {
+  padding: 20px;
+  border: 1px solid var(--glass-surface-border);
+  border-radius: var(--radius-md);
+  background: var(--glass-surface-bg);
+}
+
+.about__license > span {
+  color: var(--color-accent);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.about__license h3 {
+  margin: 9px 0 8px;
+  color: var(--color-text-heading);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.about__license p {
+  margin: 0 0 12px;
+  color: var(--color-text-muted);
+  font-size: 0.84rem;
+  line-height: 1.75;
+}
+
+.about__license p strong {
+  color: var(--color-text-heading);
+  font-weight: 700;
+}
+
+.about__license-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-accent);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 650;
+  text-decoration: none;
+  border-bottom: 1px dashed transparent;
+  transition: border-color var(--duration-fast) ease, opacity var(--duration-fast) ease;
+}
+
+.about__license-link:hover,
+.about__license-link:focus-visible {
+  border-bottom-color: currentColor;
+}
+
+.about__license-note {
+  margin: var(--space-md) 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+  line-height: 1.7;
+}
+
+.about__license-note a {
+  color: var(--color-accent);
+  text-decoration: none;
+  border-bottom: 1px dashed currentColor;
+}
+
+@media (max-width: 760px) {
+  .about__license-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .about__footer {

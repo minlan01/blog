@@ -75,6 +75,19 @@
         <span class="footer__icp-gap"></span>
         <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener" class="footer__icp-link">滇ICP备2026011272号-2</a>
       </div>
+
+      <!-- 授权声明 -->
+      <div class="footer__license">
+        <span>本站内容采用</span>
+        <a
+          href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh"
+          target="_blank"
+          rel="noopener"
+          class="footer__license-link"
+        >CC BY-NC-SA 4.0</a>
+        <span>授权 ·</span>
+        <RouterLink to="/about" class="footer__license-link">禁止商业使用</RouterLink>
+      </div>
     </div>
   </footer>
 </template>
@@ -220,6 +233,31 @@ const year = new Date().getFullYear()
   font-size: 0.72rem;
   color: var(--color-text-muted);
   font-family: var(--font-mono);
+}
+
+/* 授权声明 */
+.footer__license {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 6px;
+  margin-top: var(--space-xs);
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+  opacity: 0.75;
+}
+
+.footer__license-link {
+  color: var(--color-accent);
+  text-decoration: none;
+  border-bottom: 1px dashed transparent;
+  transition: border-color var(--duration-fast) ease;
+}
+
+.footer__license-link:hover,
+.footer__license-link:focus-visible {
+  border-bottom-color: currentColor;
 }
 
 /* 备案信息 */
