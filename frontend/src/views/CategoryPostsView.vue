@@ -11,7 +11,7 @@
 
       <!-- Loading state -->
       <div v-else-if="!loaded" class="category-posts__loading">
-        <div class="category-posts__skeleton" v-for="n in 3" :key="n"></div>
+        <SkeletonCard v-for="n in 3" :key="n" />
       </div>
 
       <div class="category-posts__grid" v-else-if="posts.length">
@@ -31,6 +31,7 @@ import { onMounted, ref, watch } from 'vue'
 import { markPageReady } from '@/composables/usePageReady'
 import { useRoute } from 'vue-router'
 import PostCard from '@/components/blog/PostCard.vue'
+import SkeletonCard from '@/components/common/SkeletonCard.vue'
 import { getPosts, getCategories } from '@/api/blog'
 import type { PostSummary, Category } from '@/types/blog'
 

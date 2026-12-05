@@ -15,7 +15,7 @@
       <div v-if="searchError" class="search-results__error">{{ searchError }}</div>
 
       <div v-else-if="loading" class="search-results__loading" aria-hidden="true">
-        <div v-for="n in 3" :key="n" class="search-results__skeleton"></div>
+        <div v-for="n in 3" :key="n" class="search-results__skeleton skeleton-shimmer" aria-hidden="true"></div>
       </div>
 
       <div v-else-if="results.length" class="search-results__list">
@@ -412,7 +412,6 @@ watch(
 .search-results__skeleton {
   height: 84px;
   border-radius: var(--radius-md);
-  background: var(--color-surface);
   border: 1px solid var(--glass-border);
   overflow: hidden;
   position: relative;

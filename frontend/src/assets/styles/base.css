@@ -390,6 +390,14 @@ h6 {
   animation: skeleton-shimmer 1.5s ease-in-out infinite;
 }
 
+/* 减少动效：骨架保留形状、去掉流动高光 */
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer {
+    animation: none;
+    background: var(--color-bg-soft);
+  }
+}
+
 /* ── 文章字号缩放变量 ── */
 :root {
   --article-font-scale: 1;

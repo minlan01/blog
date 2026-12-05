@@ -8,7 +8,7 @@
       </header>
 
       <div v-if="loading" class="archive-page__loading">
-        <div class="archive-page__skeleton" v-for="n in 4" :key="n"></div>
+        <div class="archive-page__skeleton skeleton-shimmer" v-for="n in 4" :key="n"></div>
       </div>
 
       <div v-else-if="loadError" class="archive-page__error">{{ loadError }}</div>
@@ -166,7 +166,6 @@ onMounted(async () => {
 .archive-page__skeleton {
   height: 48px;
   border-radius: var(--radius-md);
-  background: var(--color-surface);
   border: 1px solid var(--glass-border);
 }
 

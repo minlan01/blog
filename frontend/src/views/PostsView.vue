@@ -52,7 +52,7 @@
         <!-- 加载态 -->
         <div v-else-if="!loaded" class="posts-page__loading">
           <div class="posts-page__grid">
-            <div v-for="n in 6" :key="n" class="posts-page__skeleton skeleton-shimmer"></div>
+            <SkeletonCard v-for="n in 6" :key="n" />
           </div>
         </div>
 
@@ -72,6 +72,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { markPageReady } from '@/composables/usePageReady'
 import { useRoute } from 'vue-router'
 import PostCard from '@/components/blog/PostCard.vue'
+import SkeletonCard from '@/components/common/SkeletonCard.vue'
 import SearchBar from '@/components/blog/SearchBar.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import { getPosts, getCategories } from '@/api/blog'

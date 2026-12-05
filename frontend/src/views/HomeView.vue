@@ -56,6 +56,11 @@
             <!-- 左侧：文章卡片主内容区 -->
             <main class="home__main">
               <!-- 文章卡片列表 — Bento Grid 布局 -->
+              <!-- 加载骨架：与真实卡片同形，数据到达后高度不跳 -->
+              <div v-if="!allPosts.length && !loadError && !loaded" class="home__posts" aria-hidden="true">
+                <SkeletonCard v-for="n in 4" :key="n" :class="{ 'card--bento-lg': n === 1 }" />
+              </div>
+
               <div v-if="allPosts.length" class="home__posts">
                 <PostCard
                   v-for="(post, idx) in allPosts"
@@ -89,6 +94,7 @@
               <ProfileWidget />
               <div class="home__sidebar-sticky">
                 <SiteStatsWidget
+                  :loading="!loaded"
                   :post-count="allPosts.length"
                   :tag-count="tags.length"
                   :category-count="categories.length"
@@ -122,6 +128,7 @@ import { markPageReady } from '@/composables/usePageReady'
 import { useRoute } from 'vue-router'
 import OpeningScreen from '@/components/landing/OpeningScreen.vue'
 import PostCard from '@/components/blog/PostCard.vue'
+import SkeletonCard from '@/components/common/SkeletonCard.vue'
 import ProfileWidget from '@/components/sidebar/ProfileWidget.vue'
 import { useMagnetic } from '@/composables/useMagnetic'
 import SiteStatsWidget from '@/components/sidebar/SiteStatsWidget.vue'
@@ -140,6 +147,8 @@ const profile = computed(() => siteStore.profile)
 const route = useRoute()
 const showOpening = ref(false)
 const entered = ref(false)
+// 数据是否已落地：首屏用它挡掉「0 文章 0 标签」闪现
+const loaded = ref(false)
 const moreBtnRef = ref<HTMLElement | null>(null)
 useMagnetic(moreBtnRef, 0.25)
 const allPosts = ref<PostSummary[]>([])
@@ -210,6 +219,8 @@ async function loadData() {
   if (!items.length && !siteStore.profile) {
     loadError.value = true
   }
+
+  loaded.value = true
 
   // 换页编排：卡片已进 DOM，可以让过渡拍新快照（详情 → 首页的反向 morph 依赖它）
   markPageReady()

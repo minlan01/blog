@@ -6,15 +6,18 @@
     </h4>
     <div class="stats-widget__grid">
       <div class="stats-widget__item">
-        <span class="stats-widget__value">{{ postCount }}</span>
+        <span v-if="loading" class="stats-widget__value stats-widget__value--sk skeleton-shimmer"></span>
+        <span v-else class="stats-widget__value">{{ postCount }}</span>
         <span class="stats-widget__label">文章</span>
       </div>
       <div class="stats-widget__item">
-        <span class="stats-widget__value">{{ tagCount }}</span>
+        <span v-if="loading" class="stats-widget__value stats-widget__value--sk skeleton-shimmer"></span>
+        <span v-else class="stats-widget__value">{{ tagCount }}</span>
         <span class="stats-widget__label">标签</span>
       </div>
       <div class="stats-widget__item">
-        <span class="stats-widget__value">{{ categoryCount }}</span>
+        <span v-if="loading" class="stats-widget__value stats-widget__value--sk skeleton-shimmer"></span>
+        <span v-else class="stats-widget__value">{{ categoryCount }}</span>
         <span class="stats-widget__label">分类</span>
       </div>
       <div class="stats-widget__item" v-if="lastUpdate">
@@ -27,6 +30,7 @@
 
 <script setup lang="ts">
 defineProps<{
+  loading?: boolean
   postCount: number
   tagCount: number
   categoryCount: number
@@ -95,6 +99,14 @@ defineProps<{
   padding: 10px 0;
   border-radius: var(--radius-sm);
   background: var(--glass-bg-02);
+}
+
+.stats-widget__value--sk {
+  display: inline-block;
+  width: 2.2ch;
+  height: 1.5em;
+  border-radius: 5px;
+  vertical-align: middle;
 }
 
 .stats-widget__value {
