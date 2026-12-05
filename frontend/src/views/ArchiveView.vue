@@ -57,14 +57,20 @@
         </div>
       </div>
 
-      <div v-else class="archive-page__empty">
-        <p>暂无文章</p>
-      </div>
+      <EmptyState
+        v-else
+        icon="archive"
+        title="归档还是空的"
+        description="发布第一篇文章后，时间轴会按年月自动攒起来。"
+      >
+        <RouterLink to="/posts" class="archive-page__empty-link">去文章列表</RouterLink>
+      </EmptyState>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
 import { computed, onMounted, ref } from 'vue'
 import { getPosts } from '@/api/blog'
 import type { PostSummary } from '@/types/blog'
@@ -382,6 +388,23 @@ onMounted(async () => {
   text-align: center;
   padding: var(--space-3xl);
   color: var(--color-text-muted);
+}
+
+.archive-page__empty-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  color: var(--color-accent);
+  text-decoration: none;
+  font-size: 0.85rem;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.archive-page__empty-link:hover {
+  background: var(--glass-card-bg);
+  border-color: var(--color-accent);
 }
 
 .archive-page__error {

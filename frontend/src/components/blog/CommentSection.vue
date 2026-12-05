@@ -29,7 +29,14 @@
       查看更多评论 ({{ comments.length - visibleCount }})
     </button>
     <p v-else-if="loadError" class="comments__error">{{ loadError }}</p>
-    <p v-else class="comments__empty">暂无评论，来发表第一条吧。</p>
+    <EmptyState
+      v-else
+      class="comments__empty"
+      icon="comment"
+      size="sm"
+      title="还没有评论"
+      description="来发表第一条吧，说点什么都行。"
+    />
 
     <!-- Action error (submit/reply/delete) -->
     <div v-if="actionError" class="comments__action-error">{{ actionError }}</div>
@@ -77,6 +84,7 @@
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
 import { computed, onMounted, ref } from 'vue'
 import { getComments, createComment, deleteComment } from '@/api/comments'
 import { useAuthStore } from '@/stores/auth'
@@ -235,8 +243,6 @@ onMounted(loadComments)
 }
 
 .comments__empty {
-  color: var(--color-text-muted);
-  font-size: 0.85rem;
   margin: 0 0 var(--space-lg);
 }
 

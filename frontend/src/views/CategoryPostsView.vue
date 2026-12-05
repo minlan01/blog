@@ -18,15 +18,20 @@
         <PostCard v-for="(post, idx) in posts" :key="post.id" :post="post" :index="idx" />
       </div>
 
-      <div v-else-if="loaded" class="category-posts__empty">
-        <p>该分类下暂无文章</p>
+      <EmptyState
+        v-else-if="loaded"
+        icon="archive"
+        title="这个分类下还没有文章"
+        description="先去看看别的分类，或者回到全部文章里翻一翻。"
+      >
         <RouterLink to="/posts" class="category-posts__back">返回文章列表</RouterLink>
-      </div>
+      </EmptyState>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
 import { onMounted, ref, watch } from 'vue'
 import { markPageReady } from '@/composables/usePageReady'
 import { useRoute } from 'vue-router'

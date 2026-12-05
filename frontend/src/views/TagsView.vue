@@ -13,7 +13,14 @@
         <div v-for="n in 8" :key="n" class="tags-page__skeleton skeleton-shimmer"></div>
       </div>
 
-      <div v-else-if="tags.length === 0" class="tags-page__empty">暂无标签</div>
+      <EmptyState
+        v-else-if="tags.length === 0"
+        icon="tag"
+        title="还没有标签"
+        description="给文章打上标签后，这里会按热度长出一片标签索引。"
+      >
+        <RouterLink to="/posts" class="tags-page__empty-link">去文章列表</RouterLink>
+      </EmptyState>
 
       <template v-else>
         <div class="tags-page__toolbar">
@@ -114,6 +121,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { getTagsCloud, type TagWithCount } from '@/api/blog'
 import TagGraph from '@/components/blog/TagGraph.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 
 type ViewMode = 'cloud' | 'graph'
 
@@ -570,6 +578,24 @@ watch(view, (v) => {
   text-align: center;
   color: var(--color-text-muted);
   padding: 4rem 0;
+}
+
+.tags-page__empty-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  color: var(--color-accent);
+  text-decoration: none;
+  font-size: 0.85rem;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.tags-page__empty-link:hover {
+  background: var(--glass-card-bg);
+  border-color: var(--color-accent);
 }
 
 @media (max-width: 640px) {
