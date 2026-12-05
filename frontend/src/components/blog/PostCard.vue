@@ -3,7 +3,6 @@
     class="card"
     ref="cardRef"
     :style="{
-      'view-transition-name': `post-card-${post.id}`,
       '--mx': mx + 'px',
       '--my': my + 'px',
       '--rx': rx + 'deg',

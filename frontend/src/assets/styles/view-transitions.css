@@ -1,0 +1,57 @@
+/* ── 路由切换编排（View Transitions，渐进增强）─────────────────────────────
+   只在支持 document.startViewTransition 的浏览器生效，触发点在 router.beforeEach；
+   导航栏 / 页脚各自固定 name，换页时骨架不重绘；页面整体做「退场淡出 + 入场抬起」，
+   卡片→文章靠 PostCard / PostDetailView 上的共享 name（post-cover-* / post-title-*）morph。
+   减少动效偏好下 router 守卫直接放行，不做过渡。 */
+
+@supports (view-transition-name: none) {
+  .navbar { view-transition-name: site-header; }
+  .footer { view-transition-name: site-footer; }
+
+  /* 骨架元素在两个快照里内容一致：钉死，避免交叉淡入出现重影 */
+  ::view-transition-old(site-header),
+  ::view-transition-new(site-header),
+  ::view-transition-old(site-footer),
+  ::view-transition-new(site-footer) {
+    animation: none;
+  }
+
+  /* 默认分组时长 / 曲线；共享元素 morph 也走这条 spring */
+  ::view-transition-group(*) {
+    animation-duration: 0.46s;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  ::view-transition-group(root) { animation-duration: 0.46s; }
+
+  /* 未配对的名字（例如从列表进入详情后，其它卡片的封面/标题）快速淡出/淡入，
+     避免它们在整页切换结束后还浮在新页面上 */
+  ::view-transition-old(*) { animation-duration: 0.18s; }
+  ::view-transition-new(*) { animation-duration: 0.3s; }
+
+  ::view-transition-old(root) {
+    animation: vt-page-out 0.22s cubic-bezier(0.4, 0, 0.9, 1) both;
+  }
+  ::view-transition-new(root) {
+    animation: vt-page-in 0.46s cubic-bezier(0.16, 0.84, 0.28, 1) both;
+  }
+}
+
+@keyframes vt-page-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to   { opacity: 0; transform: translateY(-6px) scale(0.998); }
+}
+
+@keyframes vt-page-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.998); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* 减少动效：即使走到过渡（如用户在页面中途改系统设置）也立刻完成 */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0.001s !important;
+    animation-delay: 0s !important;
+  }
+}

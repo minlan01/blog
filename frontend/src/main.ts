@@ -6,6 +6,7 @@ import i18n from '@/locales'
 import '@/assets/styles/main.css'
 import '@/assets/styles/ux-tokens.css'
 import '@/assets/styles/md-lite.css'
+import '@/assets/styles/view-transitions.css'
 
 const app = createApp(App)
 app.use(createPinia())

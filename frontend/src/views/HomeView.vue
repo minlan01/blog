@@ -118,6 +118,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { markPageReady } from '@/composables/usePageReady'
 import { useRoute } from 'vue-router'
 import OpeningScreen from '@/components/landing/OpeningScreen.vue'
 import PostCard from '@/components/blog/PostCard.vue'
@@ -209,6 +210,9 @@ async function loadData() {
   if (!items.length && !siteStore.profile) {
     loadError.value = true
   }
+
+  // 换页编排：卡片已进 DOM，可以让过渡拍新快照（详情 → 首页的反向 morph 依赖它）
+  markPageReady()
 }
 
 onMounted(() => {

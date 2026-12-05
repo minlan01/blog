@@ -69,6 +69,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { markPageReady } from '@/composables/usePageReady'
 import { useRoute } from 'vue-router'
 import PostCard from '@/components/blog/PostCard.vue'
 import SearchBar from '@/components/blog/SearchBar.vue'
@@ -135,6 +136,8 @@ async function loadData() {
   }
 
   loaded.value = true
+  // 换页编排：卡片已渲染，详情 → 列表的反向 morph 依赖这个信号
+  markPageReady()
 }
 
 watch(() => route.query.category, (val) => {

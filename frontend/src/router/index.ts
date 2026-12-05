@@ -1,5 +1,7 @@
+import { nextTick } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import DefaultLayout from '@/layouts/DefaultLayout.vue'
+import { armPageReady, disarmPageReady, waitPageReady } from '@/composables/usePageReady'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -12,19 +14,20 @@ const router = createRouter({
           path: '',
           name: 'home',
           component: () => import('@/views/HomeView.vue'),
-          meta: { title: '首页', description: '赤夜冥岚的编程小屋 — 分享编程技术、项目经验与开发心得' },
+          meta: { title: '首页', description: '赤夜冥岚的编程小屋 — 分享编程技术、项目经验与开发心得', vtReady: true },
         },
         {
           path: 'posts',
           name: 'posts',
           component: () => import('@/views/PostsView.vue'),
-          meta: { title: '文章', description: '浏览所有技术文章，涵盖前后端开发、系统设计等领域' },
+          meta: { title: '文章', description: '浏览所有技术文章，涵盖前后端开发、系统设计等领域', vtReady: true },
         },
         {
           path: 'posts/:slug',
           name: 'post-detail',
           component: () => import('@/views/PostDetailView.vue'),
-          meta: { title: '文章详情' },
+          // vtReady：详情页数据异步，换页时要等标题/封面渲染出来再拍新快照
+          meta: { title: '文章详情', vtReady: true },
         },
         {
           path: 'about',
@@ -96,7 +99,7 @@ const router = createRouter({
           path: 'category/:slug',
           name: 'category-posts',
           component: () => import('@/views/CategoryPostsView.vue'),
-          meta: { title: '分类文章' },
+          meta: { title: '分类文章', vtReady: true },
         },
         {
           path: 'archive',
@@ -200,6 +203,50 @@ router.beforeEach(async (to, _from, next) => {
   }
 
   next()
+})
+
+// ── 路由切换编排（View Transitions，渐进增强）──
+// 必须在旧页面 DOM 被替换「之前」开始过渡，所以放在导航守卫里：
+// 过渡开始时浏览器先拍摄旧快照，随后放行导航，等新页面渲染完成再拍新快照。
+// 不支持的浏览器 / 减少动效偏好 / meta.noTransition 都直接放行，由 DefaultLayout 的 page-fade 兜底。
+const vtSupported =
+  typeof document !== 'undefined' && typeof document.startViewTransition === 'function'
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+router.beforeEach((to, from) => {
+  if (!vtSupported) return true
+  if (to.path === from.path) return true
+  if (to.meta.noTransition || from.meta.noTransition) return true
+  if (prefersReducedMotion()) return true
+
+  // 目标页需要在数据落地后再拍快照（否则共享元素还不存在，morph 会静默失效）
+  const needsPageReady = to.meta.vtReady === true
+  if (needsPageReady) armPageReady()
+
+  return new Promise<boolean>((resolve) => {
+    document.startViewTransition!(() => {
+      resolve(true)
+      return new Promise<void>((done) => {
+        let settled = false
+        const finish = () => {
+          if (settled) return
+          settled = true
+          stop()
+          if (needsPageReady) disarmPageReady()
+          nextTick(() => done())
+        }
+        const stop = router.afterEach(async () => {
+          if (needsPageReady) await waitPageReady()
+          finish()
+        })
+        // 兜底：导航异常时不要让过渡一直挂着
+        setTimeout(finish, 1500)
+      })
+    })
+  })
 })
 
 // 动态更新页面标题 + SEO meta tags

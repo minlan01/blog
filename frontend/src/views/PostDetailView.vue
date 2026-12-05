@@ -259,6 +259,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { markPageReady } from '@/composables/usePageReady'
 import { useRoute, useRouter } from 'vue-router'
 import { getPostBySlug, getRelatedPosts, getAdjacentPosts } from '@/api/blog'
 import type { AdjacentPost } from '@/api/blog'
@@ -459,6 +460,9 @@ async function loadPost(slug: string) {
         type: 'article',
       })
 
+      // 换页编排：标题 / 封面已在 DOM 里，可以让过渡拍新快照了
+      markPageReady()
+
       // Inject JSON-LD structured data
       injectJsonLd(post.value)
 
@@ -487,6 +491,8 @@ async function loadPost(slug: string) {
     }
   } finally {
     loading.value = false
+    // 失败 / 无数据时也放行，避免过渡干等
+    markPageReady()
   }
 }
 

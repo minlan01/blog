@@ -28,6 +28,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
+import { markPageReady } from '@/composables/usePageReady'
 import { useRoute } from 'vue-router'
 import PostCard from '@/components/blog/PostCard.vue'
 import { getPosts, getCategories } from '@/api/blog'
@@ -64,6 +65,8 @@ async function loadData(slug: string) {
     loadError.value = '分类文章加载失败，请刷新页面重试'
   }
   loaded.value = true
+  // 换页编排：卡片已渲染，允许过渡拍摄新快照
+  markPageReady()
 }
 
 watch(() => route.params.slug, (slug) => {

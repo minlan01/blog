@@ -12,9 +12,11 @@
 
     <main id="main-content" class="shell__main">
       <RouterView v-slot="{ Component, route }">
-        <Transition name="page-fade" mode="out-in">
+        <!-- 支持 View Transitions 时由浏览器接手换页编排，避免两套动画叠加；否则退回 page-fade -->
+        <Transition v-if="!supportsViewTransition" name="page-fade" mode="out-in">
           <component :is="Component" :key="route.path" />
         </Transition>
+        <component v-else :is="Component" :key="route.path" />
       </RouterView>
     </main>
 
@@ -35,6 +37,10 @@ import ShortcutHelp from '@/components/common/ShortcutHelp.vue'
 import { useSiteStore } from '@/stores/site'
 import { useAuthStore } from '@/stores/auth'
 import { http } from '@/api/http'
+
+// 与 router 的 View Transition 守卫保持一致：支持时不用 page-fade，否则两套动画会叠加
+const supportsViewTransition =
+  typeof document !== 'undefined' && typeof document.startViewTransition === 'function'
 
 const siteStore = useSiteStore()
 const authStore = useAuthStore()
