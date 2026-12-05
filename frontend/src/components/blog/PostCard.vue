@@ -23,11 +23,15 @@
           loading="lazy"
           :style="{ 'view-transition-name': `post-cover-${post.id}` }"
         />
+        <div class="card__cover-scrim" aria-hidden="true"></div>
+        <span class="card__cover-num" aria-hidden="true">{{ coverIndex }}</span>
+        <span class="card__cover-cat">{{ post.category?.name || 'note' }}</span>
       </div>
 
       <!-- No-cover placeholder：无封面时用铅格纸 + 标题首字做视觉锚点 -->
       <div v-else class="card__no-cover" aria-hidden="true">
         <span class="card__no-cover-kicker">{{ post.category?.name || 'note' }}</span>
+        <span class="card__no-cover-num">{{ coverIndex }}</span>
         <svg class="card__no-cover-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
         <span class="card__no-cover-mark">{{ coverMark }}</span>
       </div>
@@ -62,6 +66,9 @@ const props = defineProps<{
   post: PostSummary
   index?: number
 }>()
+
+// 封面角标：两位序号，贯穿首页与分类页的同一套编号
+const coverIndex = computed(() => String((props.index ?? 0) + 1).padStart(2, '0'))
 
 // 无封面时取标题首两个字做版式锚点
 const coverMark = computed(() => {
@@ -235,7 +242,58 @@ function formatDate(value: string) {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.5s var(--ease-out);
+  /* 统一的图像质感：略降饱和 + 微提对比，避免截图/照片风格撕裂版式 */
+  filter: saturate(0.94) contrast(1.03);
+  transition: transform 0.5s var(--ease-out), filter 0.5s var(--ease-out);
+}
+
+.card:hover .card__cover-img {
+  filter: saturate(1.02) contrast(1.04);
+}
+
+/* 底部压暗，保证角标在任意封面上都可读 */
+.card__cover-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 10, 18, 0) 42%, rgba(10, 10, 18, 0.28) 68%, rgba(10, 10, 18, 0.66) 100%);
+  pointer-events: none;
+}
+
+.card__cover-num {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+  transition: transform 0.35s var(--ease-out, ease), opacity 0.35s ease;
+}
+
+.card:hover .card__cover-num {
+  transform: translateY(-2px);
+}
+
+.card__cover-cat {
+  position: absolute;
+  left: 34px;
+  bottom: 10px;
+  max-width: calc(100% - 56px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.82);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+  opacity: 0.88;
+  transition: opacity 0.35s ease;
+}
+
+.card:hover .card__cover-cat {
+  opacity: 1;
 }
 
 /* ── No-cover ── */
@@ -271,6 +329,22 @@ function formatDate(value: string) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.card__no-cover-num {
+  position: absolute;
+  top: 8px;
+  left: 16px;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--color-accent);
+  opacity: 0.6;
+}
+
+.card__no-cover-kicker {
+  padding-left: 26px;
 }
 
 .card__no-cover-icon {

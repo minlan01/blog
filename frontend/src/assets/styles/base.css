@@ -395,25 +395,26 @@ h6 {
   --article-font-scale: 1;
 }
 
+/* 字号缩放只作用于根字号，子元素用 em 继承，避免二次缩放 */
 .detail__content.prose {
-  font-size: calc(1.05rem * var(--article-font-scale));
+  font-size: calc(1.0625rem * var(--article-font-scale));
 }
 
 .detail__content.prose p,
 .detail__content.prose li {
-  font-size: calc(1em * var(--article-font-scale));
+  font-size: 1em;
 }
 
 .detail__content.prose h2 {
-  font-size: calc(1.5em * var(--article-font-scale));
+  font-size: 1.5em;
 }
 
 .detail__content.prose h3 {
-  font-size: calc(1.25em * var(--article-font-scale));
+  font-size: 1.25em;
 }
 
 .detail__content.prose pre {
-  font-size: calc(0.875em * var(--article-font-scale));
+  font-size: 0.875em;
 }
 
 /* ── CSS Scroll-Driven Animation（2026 趋势）── */

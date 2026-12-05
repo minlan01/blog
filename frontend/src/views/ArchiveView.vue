@@ -21,7 +21,7 @@
           <div class="archive-page__year-marker">
             <div class="archive-page__year-dot"></div>
             <h2 class="archive-page__year">{{ year.year }}</h2>
-            <span class="archive-page__year-count">{{ year.count }} 篇</span>
+            <span class="archive-page__year-count">{{ String(year.count).padStart(2, '0') }} POSTS</span>
           </div>
 
           <div
@@ -44,6 +44,13 @@
                 <span class="archive-page__post-date">{{ formatDate(post.published_at) }}</span>
                 <span class="archive-page__post-title">{{ post.title }}</span>
                 <span v-if="post.category" class="archive-page__post-cat">{{ post.category.name }}</span>
+                <img
+                  v-if="post.cover_image"
+                  :src="post.cover_image"
+                  alt=""
+                  class="archive-page__post-thumb"
+                  loading="lazy"
+                />
               </RouterLink>
             </div>
           </div>
@@ -181,8 +188,8 @@ onMounted(async () => {
 
 .archive-page__year-marker {
   display: flex;
-  align-items: center;
-  gap: var(--space-md);
+  align-items: baseline;
+  gap: var(--space-sm);
   margin-bottom: var(--space-lg);
   margin-left: -25px;
   position: sticky;
@@ -208,15 +215,20 @@ onMounted(async () => {
 }
 
 .archive-page__year {
-  font-size: 1.4rem;
+  font-family: var(--font-display);
+  font-size: 2rem;
   font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
   color: var(--color-text-heading);
 }
 
 .archive-page__year-count {
-  font-size: 0.78rem;
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
   color: var(--color-text-muted);
   font-family: var(--font-mono);
+  opacity: 0.8;
 }
 
 .archive-page__month-group {
@@ -227,13 +239,21 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-  margin-bottom: var(--space-sm);
+  margin-bottom: var(--space-xs);
+}
+
+.archive-page__month-header::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--glass-border), transparent 85%);
 }
 
 .archive-page__month {
   font-size: 0.92rem;
   font-weight: 600;
   color: var(--color-text-heading);
+  letter-spacing: 0.01em;
 }
 
 .archive-page__month-count {
@@ -252,10 +272,12 @@ onMounted(async () => {
 }
 
 .archive-page__post {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-md);
-  padding: 10px 14px;
+  padding: 10px 14px 10px 12px;
+  padding-right: 118px;
   border-radius: var(--radius-sm);
   text-decoration: none;
   color: var(--color-text);
@@ -277,8 +299,51 @@ onMounted(async () => {
   }
 }
 
+.archive-page__post::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 2px;
+  height: 0;
+  border-radius: 2px;
+  background: var(--color-accent);
+  transform: translateY(-50%);
+  transition: height 0.25s var(--ease-out, ease);
+}
+
 .archive-page__post:hover {
   background: var(--color-surface-hover);
+}
+
+.archive-page__post:hover::before {
+  height: 60%;
+}
+
+/* 悬停时右侧浮现封面缩略图，替代分类胶囊的位置 */
+.archive-page__post-thumb {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  width: 96px;
+  height: 54px;
+  border-radius: 6px;
+  object-fit: cover;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-50%) translateX(6px) scale(0.94);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  transition: opacity 0.25s ease, transform 0.35s var(--ease-out, ease);
+  z-index: 2;
+}
+
+.archive-page__post:hover .archive-page__post-thumb {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0) scale(1);
+}
+
+.archive-page__post:hover .archive-page__post-cat {
+  opacity: 0;
 }
 
 .archive-page__post:hover .archive-page__post-title {
@@ -311,6 +376,7 @@ onMounted(async () => {
   padding: 2px 10px;
   border-radius: var(--radius-full);
   flex-shrink: 0;
+  transition: opacity 0.2s ease;
 }
 
 .archive-page__empty {
@@ -337,6 +403,10 @@ onMounted(async () => {
     padding: 8px 10px;
   }
 
+  .archive-page__post-thumb {
+    display: none;
+  }
+
   .archive-page__post-title {
     font-size: 0.85rem;
   }
@@ -357,7 +427,7 @@ onMounted(async () => {
   }
 
   .archive-page__year {
-    font-size: 1.2rem;
+    font-size: 1.5rem;
   }
 }
 </style>

@@ -1,6 +1,6 @@
 <template>
   <div>
-  <article class="detail" v-if="post">
+  <article class="detail" :class="{ 'detail--focus': focusMode }" v-if="post">
     <!-- Reading progress bar -->
     <div class="detail__progress-bar">
       <div class="detail__progress-fill" :style="{ width: readProgress + '%' }"></div>
@@ -55,6 +55,17 @@
           <button class="detail__font-btn" @click="fontDecrease" :disabled="fontScale <= 0.85" aria-label="缩小字号">A-</button>
           <button class="detail__font-btn detail__font-btn--reset" @click="fontScale = 1" v-if="fontScale !== 1" aria-label="恢复字号">A</button>
           <button class="detail__font-btn" @click="fontIncrease" :disabled="fontScale >= 1.35" aria-label="放大字号">A+</button>
+          <span class="detail__font-sep" aria-hidden="true"></span>
+          <button
+            class="detail__font-btn detail__font-btn--focus"
+            :class="{ 'is-on': focusMode }"
+            :aria-pressed="focusMode"
+            :title="focusMode ? '退出专注阅读（Esc）' : '专注阅读：隐藏侧栏与互动区'"
+            @click="toggleFocus"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+            <span class="detail__font-btn-label">{{ focusMode ? '退出' : '专注' }}</span>
+          </button>
         </div>
 
         <!-- Article body -->
@@ -152,11 +163,13 @@
         </nav>
 
         <!-- Comments -->
-        <CommentSection
-          :post-id="post.id"
-          :is-logged-in="authStore.isLoggedIn"
-          :user-id="authStore.user?.id"
-        />
+        <div class="detail__comments" v-if="!focusMode">
+          <CommentSection
+            :post-id="post.id"
+            :is-logged-in="authStore.isLoggedIn"
+            :user-id="authStore.user?.id"
+          />
+        </div>
       </div>
 
       <!-- Right sidebar: TOC -->
@@ -173,6 +186,7 @@
               :href="'#' + h.id"
               class="detail__toc-item"
               :class="{ 'detail__toc-item--active': activeHeading === h.id, 'detail__toc-item--h3': h.level === 3 }"
+              :aria-current="activeHeading === h.id ? 'true' : undefined"
               @click.prevent="scrollTo(h.id)"
             >{{ h.text }}</a>
           </nav>
@@ -232,6 +246,7 @@
               :key="h.id"
               :href="'#' + h.id"
               :class="{ 'active': activeHeading === h.id, 'is-h3': h.level === 3 }"
+              :aria-current="activeHeading === h.id ? 'true' : undefined"
               @click.prevent="scrollTo(h.id); mobileTocOpen = false"
             >{{ h.text }}</a>
           </nav>
@@ -271,6 +286,19 @@ const lightboxSrc = ref<string | null>(null)
 const readProgress = ref(0)
 const { scale: fontScale, increase: fontIncrease, decrease: fontDecrease } = useFontSize()
 const mobileTocOpen = ref(false)
+// 专注阅读：隐藏侧栏目录与文末互动区，只留正文
+const FOCUS_KEY = 'blog-focus-mode'
+const focusMode = ref(localStorage.getItem(FOCUS_KEY) === '1')
+function toggleFocus() {
+  focusMode.value = !focusMode.value
+  localStorage.setItem(FOCUS_KEY, focusMode.value ? '1' : '0')
+}
+function onKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && focusMode.value) {
+    focusMode.value = false
+    localStorage.setItem(FOCUS_KEY, '0')
+  }
+}
 const linkCopied = ref(false)
 const showQrcode = ref(false)
 const currentUrl = ref('')
@@ -348,10 +376,12 @@ function onScroll() {
 
 onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('keydown', onKeydown)
 })
 
 onUnmounted(() => {
   window.removeEventListener('scroll', onScroll)
+  window.removeEventListener('keydown', onKeydown)
   document.querySelectorAll('script[type="application/ld+json"]').forEach(el => el.remove())
 })
 
@@ -509,13 +539,28 @@ watch(
   padding: var(--space-lg) 0 var(--space-3xl);
 }
 
+/* 阅读版式：正文列控制在约 42 个汉字宽，避免行长过宽 */
 .detail__wrap {
-  width: min(1240px, calc(100% - 32px));
+  width: min(1040px, calc(100% - 32px));
   margin: 0 auto;
   display: grid;
-  grid-template-columns: 1fr 220px;
-  gap: var(--space-xl);
+  grid-template-columns: minmax(0, 1fr) 208px;
+  gap: var(--space-lg);
   align-items: start;
+}
+
+/* 专注阅读：单列、无侧栏、无文末互动 */
+.detail--focus .detail__wrap {
+  width: min(720px, calc(100% - 32px));
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.detail--focus .detail__sidebar,
+.detail--focus .detail__reactions,
+.detail--focus .detail__share,
+.detail--focus .detail__adjacent {
+  display: none !important;
 }
 
 .detail__main {
@@ -693,13 +738,14 @@ watch(
    ======================================== */
 .detail__content {
   padding-bottom: var(--space-2xl);
-  line-height: 1.9;
-  font-size: 0.95rem;
+  line-height: 1.88;
+  font-size: calc(1.0625rem * var(--article-font-scale, 1));
+  text-wrap: pretty;
 }
 
 .detail__content :deep(h2) {
   font-family: var(--font-display);
-  font-size: 1.4rem;
+  font-size: 1.5em;
   font-weight: 700;
   color: var(--color-text-heading);
   margin: var(--space-2xl) 0 var(--space-md);
@@ -710,7 +756,7 @@ watch(
 
 .detail__content :deep(h3) {
   font-family: var(--font-display);
-  font-size: 1.15rem;
+  font-size: 1.25em;
   font-weight: 600;
   color: var(--color-text-heading);
   margin: var(--space-xl) 0 var(--space-sm);
@@ -719,7 +765,7 @@ watch(
 }
 
 .detail__content :deep(h4) {
-  font-size: 1rem;
+  font-size: 1.0625em;
   font-weight: 600;
   color: var(--color-text-heading);
   margin: var(--space-lg) 0 var(--space-sm);
@@ -727,8 +773,8 @@ watch(
 
 .detail__content :deep(p) {
   color: var(--color-text);
-  line-height: 2;
-  margin: 0 0 var(--space-lg);
+  line-height: 1.88;
+  margin: 0 0 1.35em;
 }
 
 .detail__content :deep(strong) {
@@ -744,7 +790,7 @@ watch(
 .detail__content :deep(ul),
 .detail__content :deep(ol) {
   color: var(--color-text);
-  line-height: 2;
+  line-height: 1.85;
   padding-left: var(--space-lg);
   margin: 0 0 var(--space-lg);
 }
@@ -1024,21 +1070,27 @@ watch(
   }
 
   .detail__content {
-    font-size: 0.9rem;
+    font-size: calc(1rem * var(--article-font-scale, 1));
+    line-height: 1.8;
+  }
+
+  .detail__content :deep(p) {
+    line-height: 1.8;
+    margin-bottom: 1.25em;
   }
 
   .detail__content :deep(pre) {
     padding: var(--space-md);
-    font-size: 0.8rem;
+    font-size: 0.8em;
     border-radius: var(--radius-sm);
   }
 
   .detail__content :deep(h2) {
-    font-size: 1.2rem;
+    font-size: 1.35em;
   }
 
   .detail__content :deep(h3) {
-    font-size: 1.05rem;
+    font-size: 1.15em;
   }
 }
 
@@ -1432,6 +1484,39 @@ watch(
 .detail__font-btn--reset {
   width: auto;
   padding: 0 0.6rem;
+}
+
+.detail__font-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 2px;
+  background: var(--glass-border);
+}
+
+.detail__font-btn--focus {
+  width: auto;
+  gap: 6px;
+  padding: 0 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.detail__font-btn--focus.is-on {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  background: var(--accent-tint-10);
+}
+
+@media (max-width: 480px) {
+  .detail__font-btn-label {
+    display: none;
+  }
+
+  .detail__font-btn--focus {
+    width: 32px;
+    padding: 0;
+  }
 }
 
 /* 移动端悬浮 TOC */
