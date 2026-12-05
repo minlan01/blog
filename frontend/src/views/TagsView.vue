@@ -50,6 +50,32 @@
           <button v-if="!filtered.length" type="button" class="tags-page__filter-reset" @click="query = ''">查看全部标签</button>
         </p>
 
+        <!-- 标签密度：一行一标签，条长 = 文章数；hover / focus 联动词云缩放 -->
+        <section class="tags-page__rank" aria-labelledby="tags-rank-title">
+          <h2 id="tags-rank-title" class="tags-page__rank-title">
+            标签密度
+            <span class="tags-page__rank-sub">共 {{ filtered.length }} 个 · 条长 = 文章数</span>
+          </h2>
+          <ol class="tags-page__rank-list">
+            <li
+              v-for="(tag, i) in ranked"
+              :key="tag.id"
+              class="tags-page__rank-item"
+              :class="{ 'tags-page__rank-item--active': hoveredId === tag.id }"
+              @mouseenter="hoveredId = tag.id"
+              @mouseleave="hoveredId = null"
+              @focusin="hoveredId = tag.id"
+              @focusout="hoveredId = null"
+            >
+              <span class="tags-page__rank-no">{{ String(i + 1).padStart(2, '0') }}</span>
+              <RouterLink :to="`/posts?tag=${tag.slug}`" class="tags-page__rank-name">{{ tag.name }}</RouterLink>
+              <span class="tags-page__rank-bar" aria-hidden="true">
+                <span class="tags-page__rank-fill" :style="{ width: barWidth(tag.post_count) }"></span>
+              </span>
+              <span class="tags-page__rank-count">{{ tag.post_count }}</span>
+            </li>
+          </ol>
+        </section>
         <!-- 词云 -->
         <div v-if="view === 'cloud'" class="tags-page__cloud">
           <RouterLink
@@ -57,7 +83,7 @@
             :key="tag.id"
             :to="`/posts?tag=${tag.slug}`"
             class="tags-page__tag"
-            :class="{ 'tags-page__tag--hot': tag.post_count === maxCount }"
+            :class="{ 'tags-page__tag--hot': tag.post_count === maxCount, 'tags-page__tag--hl': hoveredId === tag.id }"
             :style="{ fontSize: tagFontSize(tag.post_count) + 'rem' }"
           >
             <span class="tags-page__tag-name">{{ tag.name }}</span>
@@ -79,23 +105,6 @@
           </ul>
         </div>
 
-        <!-- 热度排行 -->
-        <section class="tags-page__rank" aria-labelledby="tags-rank-title">
-          <h2 id="tags-rank-title" class="tags-page__rank-title">
-            按热度浏览
-            <span class="tags-page__rank-sub">共 {{ filtered.length }} 个</span>
-          </h2>
-          <ol class="tags-page__rank-list">
-            <li v-for="(tag, i) in ranked" :key="tag.id" class="tags-page__rank-item">
-              <span class="tags-page__rank-no">{{ String(i + 1).padStart(2, '0') }}</span>
-              <RouterLink :to="`/posts?tag=${tag.slug}`" class="tags-page__rank-name">{{ tag.name }}</RouterLink>
-              <span class="tags-page__rank-bar" aria-hidden="true">
-                <span class="tags-page__rank-fill" :style="{ width: barWidth(tag.post_count) }"></span>
-              </span>
-              <span class="tags-page__rank-count">{{ tag.post_count }}</span>
-            </li>
-          </ol>
-        </section>
       </template>
     </div>
   </section>
@@ -117,6 +126,8 @@ const tags = ref<TagWithCount[]>([])
 const loading = ref(true)
 const query = ref('')
 const view = ref<ViewMode>('cloud')
+// 密度矩阵当前悬停/聚焦的标签：联动词云缩放
+const hoveredId = ref<number | null>(null)
 
 const totalPosts = computed(() => tags.value.reduce((sum, t) => sum + t.post_count, 0))
 const maxCount = computed(() => (tags.value.length ? Math.max(...tags.value.map(t => t.post_count)) : 0))
@@ -359,8 +370,30 @@ watch(view, (v) => {
   box-shadow: 0 4px 12px var(--color-accent-glow);
 }
 
+.tags-page__tag {
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.18s ease, border-color 0.18s ease;
+  transform-origin: center;
+}
+
 .tags-page__tag--hot {
   border-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
+}
+
+/* 密度矩阵悬停/聚焦时，词云里对应标签放大并换成强调色 */
+.tags-page__tag--hl {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+  transform: scale(1.14);
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tags-page__tag {
+    transition: none;
+  }
+  .tags-page__tag--hl {
+    transform: none;
+  }
 }
 
 .tags-page__tag-name {
@@ -416,7 +449,18 @@ watch(view, (v) => {
 /* 热度排行 */
 .tags-page__rank {
   max-width: 700px;
-  margin: 2.75rem auto 0;
+  margin: 0 auto 1.75rem;
+  padding: 0.9rem 1rem 1rem;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  background: var(--glass-surface-bg);
+}
+
+@media (max-width: 640px) {
+  .tags-page__rank {
+    padding: 0.75rem 0.6rem 0.85rem;
+    margin-bottom: 1.25rem;
+  }
 }
 
 .tags-page__rank-title {
@@ -453,8 +497,17 @@ watch(view, (v) => {
   transition: background 0.15s ease;
 }
 
-.tags-page__rank-item:hover {
-  background: var(--glass-surface-bg);
+.tags-page__rank-item:hover,
+.tags-page__rank-item--active {
+  background: var(--glass-card-bg);
+}
+
+.tags-page__rank-item--active .tags-page__rank-name {
+  color: var(--color-accent);
+}
+
+.tags-page__rank-item--active .tags-page__rank-fill {
+  background: var(--color-accent);
 }
 
 .tags-page__rank-no {
@@ -493,6 +546,7 @@ watch(view, (v) => {
 }
 
 .tags-page__rank-count {
+  font-variant-numeric: tabular-nums;
   font-family: var(--font-mono);
   font-size: 0.75rem;
   color: var(--color-text-muted);
