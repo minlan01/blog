@@ -9,6 +9,7 @@
       <!-- Desktop nav -->
       <nav class="navbar__nav">
         <RouterLink to="/" class="navbar__link" @mouseenter="prefetch('/')">首页</RouterLink>
+        <a href="/cabin/" class="navbar__link">小屋</a>
         <RouterLink to="/archive" class="navbar__link" @mouseenter="prefetch('/archive')">归档</RouterLink>
         <RouterLink to="/posts" class="navbar__link" @mouseenter="prefetch('/posts')">文章</RouterLink>
         <RouterLink to="/link" class="navbar__link" @mouseenter="prefetch('/link')">友链</RouterLink>
@@ -71,6 +72,7 @@
           />
         </div>
         <RouterLink to="/" class="navbar__mobile-link" @click="mobileOpen = false">首页</RouterLink>
+        <a href="/cabin/" class="navbar__mobile-link" @click="mobileOpen = false">小屋</a>
         <RouterLink to="/archive" class="navbar__mobile-link" @click="mobileOpen = false">归档</RouterLink>
         <RouterLink to="/posts" class="navbar__mobile-link" @click="mobileOpen = false">文章</RouterLink>
         <RouterLink to="/link" class="navbar__mobile-link" @click="mobileOpen = false">友链</RouterLink>

@@ -16,6 +16,7 @@ backups/
 frontend/node_modules/
 frontend/dist/
 frontend/dist_*/
+frontend/public/cabin/
 frontend/.vite/
 
 # Backend

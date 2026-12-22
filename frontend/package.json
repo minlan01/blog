@@ -6,7 +6,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "cabin": "node cabin/pack.mjs",
+    "predev": "npm run cabin",
     "build": "vue-tsc --noEmit && vite build",
+    "prebuild": "npm run cabin",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest"

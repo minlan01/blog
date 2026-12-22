@@ -8,6 +8,7 @@
         <p class="intro">我在云南写代码，给自己的 AI 智能体做了个像素风界面。这里写模型怎么选、Vue 和 Python 怎么配合，也复盘那些真实发生的故障。</p>
         <div class="links">
           <RouterLink class="read" to="/posts">全部文章 <span v-if="total !== null">{{ total }}</span> <span aria-hidden="true">→</span></RouterLink>
+          <a href="/cabin/">小屋 <span aria-hidden="true">→</span></a>
           <RouterLink to="/about">关于我</RouterLink>
           <a :href="github" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>
         </div>

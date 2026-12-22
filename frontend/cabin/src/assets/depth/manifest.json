@@ -1,0 +1,144 @@
+{
+  "a": {
+    "bg": "depth-a-far.png",
+    "bgDepth": -0.12,
+    "sprites": [
+      {
+        "id": "wall",
+        "file": "depth-a-wall.png",
+        "x": 0,
+        "y": 0,
+        "depth": 0.32
+      },
+      {
+        "id": "shelf",
+        "file": "depth-a-shelf.png",
+        "x": 552,
+        "y": 91,
+        "depth": 0.53
+      },
+      {
+        "id": "desk",
+        "file": "depth-a-desk.png",
+        "x": 0,
+        "y": 66,
+        "depth": 0.73
+      },
+      {
+        "id": "chair",
+        "file": "depth-a-chair.png",
+        "x": 0,
+        "y": 240,
+        "depth": 1
+      }
+    ]
+  },
+  "b": {
+    "bg": "depth-b-far.png",
+    "bgDepth": 0.28,
+    "sprites": [
+      {
+        "id": "shelf",
+        "file": "depth-b-shelf.png",
+        "x": 0,
+        "y": 91,
+        "depth": 0.55
+      },
+      {
+        "id": "console",
+        "file": "depth-b-console.png",
+        "x": 166,
+        "y": 170,
+        "depth": 0.79
+      }
+    ]
+  },
+  "c": {
+    "bg": "depth-c-far.png",
+    "bgDepth": -0.12,
+    "sprites": [
+      {
+        "id": "wall",
+        "file": "depth-c-wall.png",
+        "x": 0,
+        "y": 0,
+        "depth": 0.32
+      },
+      {
+        "id": "seating",
+        "file": "depth-c-seating.png",
+        "x": 245,
+        "y": 133,
+        "depth": 0.68
+      },
+      {
+        "id": "table",
+        "file": "depth-c-table.png",
+        "x": 56,
+        "y": 222,
+        "depth": 0.94
+      },
+      {
+        "id": "vine",
+        "file": "depth-c-vine.png",
+        "x": 543,
+        "y": 37,
+        "depth": 0.32
+      }
+    ]
+  },
+  "hall": {
+    "bg": "depth-hall-far.png",
+    "bgDepth": -0.12,
+    "sprites": [
+      {
+        "id": "wall",
+        "file": "depth-hall-wall.png",
+        "x": 0,
+        "y": 0,
+        "depth": 0.32
+      },
+      {
+        "id": "post",
+        "file": "depth-hall-post.png",
+        "x": 546,
+        "y": 201,
+        "depth": 0.68
+      },
+      {
+        "id": "slippers",
+        "file": "depth-hall-slippers.png",
+        "x": 227,
+        "y": 343,
+        "depth": 0.85
+      }
+    ]
+  },
+  "valley": {
+    "bg": "depth-valley-far.png",
+    "bgDepth": -0.12,
+    "sprites": [
+      {
+        "id": "hill",
+        "file": "depth-valley-hill.png",
+        "x": 0,
+        "y": 173,
+        "depth": 0.41
+      },
+      {
+        "id": "lane",
+        "file": "depth-valley-lane.png",
+        "x": 47,
+        "y": 253,
+        "depth": 0.71
+      },
+      {
+        "id": "trees",
+        "file": "depth-valley-trees.png",
+        "x": 2,
+        "y": 325,
+        "depth": 1
+      }
+    ]
+  }
+}
