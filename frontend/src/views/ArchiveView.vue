@@ -4,7 +4,7 @@
       <header class="archive-page__header">
         <span class="archive-page__label">ARCHIVE</span>
         <h1 class="archive-page__title">归档</h1>
-        <p class="archive-page__count">共 {{ allPosts.length }} 篇文章</p>
+        <p v-if="!loading && !loadError" class="archive-page__count">共 {{ allPosts.length }} 篇文章</p>
       </header>
 
       <div v-if="loading" class="archive-page__loading">
@@ -71,7 +71,7 @@
 
 <script setup lang="ts">
 import EmptyState from '@/components/common/EmptyState.vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { getPosts } from '@/api/blog'
 import type { PostSummary } from '@/types/blog'
 
@@ -111,6 +111,10 @@ const groupedPosts = computed<YearGroup[]>(() => {
     .map(([year, months]) => {
       const monthArr = Array.from(months.values())
         .sort((a, b) => b.key.localeCompare(a.key))
+      // 列表接口优先返回置顶文章，归档只按发布时间排序。
+      for (const month of monthArr) {
+        month.posts.sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
+      }
       return {
         year,
         count: monthArr.reduce((s, m) => s + m.posts.length, 0),
@@ -124,14 +128,32 @@ function formatDate(dateStr: string) {
   return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+const perPage = 50
+let disposed = false
+onUnmounted(() => { disposed = true })
+
 onMounted(async () => {
   try {
-    const res = await getPosts({ per_page: 50 })
-    allPosts.value = Array.isArray(res) ? res : (res as any)?.items || []
+    const first = await getPosts({ page: 1, per_page: perPage })
+    const posts = [...first.items]
+    // 固定首屏的页数上限；分页异常时不把部分结果当成完整归档。
+    if (!Number.isSafeInteger(first.total_pages) || first.total_pages !== Math.ceil(first.total / perPage)) {
+      throw new Error('归档页数异常')
+    }
+    for (let page = 2; page <= first.total_pages; page++) {
+      if (disposed) return
+      const next = await getPosts({ page, per_page: perPage })
+      if (next.page !== page || !next.items.length) throw new Error('归档分页异常')
+      posts.push(...next.items)
+    }
+    if (posts.length !== first.total) throw new Error('归档条数异常')
+    if (new Set(posts.map(post => post.id)).size !== posts.length) throw new Error('归档文章重复')
+    allPosts.value = posts
   } catch {
     loadError.value = '文章加载失败，请刷新页面重试'
+  } finally {
+    loading.value = false
   }
-  loading.value = false
 })
 </script>
 

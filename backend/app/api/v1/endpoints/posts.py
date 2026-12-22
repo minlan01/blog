@@ -1,10 +1,12 @@
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import joinedload
-import hashlib
-import time
+from datetime import timedelta
+from sqlalchemy.exc import SQLAlchemyError
+from app.core.analytics import visitor, reserve
+from app.core.cache import cache_delete
 import logging
 
 from app.api.v1.deps import DBSession
@@ -19,29 +21,6 @@ from app.services.blog_service import BlogService
 logger = logging.getLogger("blog")
 
 
-# 浏览量去重：内存 LRU + TTL（IP+post_id 维度，24h 内只计一次）
-_VIEW_DEDUP_TTL = 24 * 3600
-_view_dedup: dict[str, float] = {}
-_VIEW_DEDUP_MAX = 10000  # 最大条目数，避免内存暴涨
-
-
-def _should_count_view(request: Request, post_id: int) -> bool:
-    """判断是否应计入浏览量（24h 内同一 IP+文章只计一次）"""
-    # 取真实 IP（nginx 转发）
-    ip = request.headers.get("x-real-ip") or request.headers.get("x-forwarded-for", "").split(",")[0].strip() or request.client.host if request.client else "unknown"
-    key = hashlib.md5(f"{ip}:{post_id}".encode()).hexdigest()
-    now = time.time()
-    # 清理过期项（惰性清理）
-    if len(_view_dedup) > _VIEW_DEDUP_MAX:
-        expired = [k for k, t in _view_dedup.items() if now - t > _VIEW_DEDUP_TTL]
-        for k in expired:
-            _view_dedup.pop(k, None)
-    if key in _view_dedup and now - _view_dedup[key] < _VIEW_DEDUP_TTL:
-        return False
-    _view_dedup[key] = now
-    return True
-
-logger = logging.getLogger("blog")
 
 router = APIRouter(prefix="/posts", tags=["posts"])
 
@@ -119,11 +98,18 @@ def get_post(request: Request, slug: str, db: DBSession):
     post = service.get_post_by_slug(slug, published_only=True)
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
-    # 浏览量去重：24h 内同一 IP 只计一次
-    if _should_count_view(request, post.id):
-        db.execute(update(Post).where(Post.id == post.id).values(view_count=Post.view_count + 1))
-        db.commit()
-    db.refresh(post)
+    # 计数失败不影响正文。与页面统计共用访客标识，但阅读窗口按文章 ID 独立计算。
+    try:
+        ident, _ = visitor(request, db)
+        if ident and reserve(db, ident, f"post:{post.id}", timedelta(hours=24)):
+            db.execute(update(Post).where(Post.id == post.id).values(view_count=Post.view_count + 1))
+            db.commit()
+            cache_delete("stats:all")
+            cache_delete("posts:list:")
+            db.refresh(post)
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.warning("analytics article=failed type=%s", type(exc).__name__)
     return post
 
 

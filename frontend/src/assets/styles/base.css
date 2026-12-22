@@ -13,7 +13,7 @@
 }
 
 html {
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -216,13 +216,11 @@ h6 {
 }
 
 /* Detail page glass panel fallback during transition */
-.page-fade-enter-active .detail__main,
-.page-fade-enter-active .posts-page__glass {
+.page-fade-enter-active .detail__main {
   background: rgba(10, 10, 20, 0.72) !important;
 }
 
-[data-theme="light"] .page-fade-enter-active .detail__main,
-[data-theme="light"] .page-fade-enter-active .posts-page__glass {
+[data-theme="light"] .page-fade-enter-active .detail__main {
   background: rgba(250, 245, 238, 0.88) !important;
   box-shadow: var(--glass-panel-glow) !important;
 }
@@ -364,7 +362,7 @@ h6 {
     font-size: 14px;
   }
 
-  h1 { font-size: 1.6rem !important; }
+  h1 { font-size: var(--mobile-h1, 1.6rem) !important; }
   h2 { font-size: 1.3rem !important; }
 }
 

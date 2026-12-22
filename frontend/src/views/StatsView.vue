@@ -20,6 +20,8 @@
         </div>
       </div>
 
+      <p v-if="stats" class="stats-page__quality">文章阅读按同一浏览器、同一篇文章 24 小时去重。累计值含旧口径，不能与下方页面访问量直接比较。</p>
+
       <!-- Content breakdown -->
       <div class="stats-page__content-stats" v-if="stats">
         <h2 class="stats-page__section-title">内容概况</h2>
@@ -50,7 +52,17 @@
 
         <div v-if="trendLoading" class="stats-page__chart-skeleton skeleton-shimmer"></div>
 
-        <template v-else-if="trend.length">
+        <div v-else-if="trendError" role="alert" class="stats-page__error">
+          访问统计加载失败。<button class="stats-page__range-btn" @click="loadTrackStats">重试</button>
+        </div>
+        <template v-else-if="trackStats">
+          <div class="stats-page__quality" role="status">
+            <p>北京时间 · 最近 {{ days }} 个自然日（含今天）。页面访问按同一浏览器、同一路径 10 秒去重；UV 按匿名浏览器标识估算。</p>
+            <p v-if="trackStats.first_seen && trackStats.last_seen">首次有效上报 {{ bj(trackStats.first_seen) }}，最近一次 {{ bj(trackStats.last_seen) }}。本期覆盖 {{ rangeTotals.days }} 天，首日和今天可能不足一天。</p>
+            <p v-else>新口径暂无有效上报，独立访客数尚不可用。</p>
+            <p v-if="trackStats.legacy_views">本期另有 {{ formatNumber(trackStats.legacy_views) }} 条旧记录，可能包含验收访问，无法还原历史访客数，已单独保留。</p>
+          </div>
+          <div v-if="rangeTotals.days">
           <div class="stats-page__chart">
             <div class="stats-page__axis" aria-hidden="true">
               <span v-for="tick in axisTicks" :key="tick" class="stats-page__axis-tick">{{ tick }}</span>
@@ -70,11 +82,11 @@
                   @focus="hoverIdx = i"
                   @blur="hoverIdx = -1"
                   tabindex="0"
-                  :aria-label="`${day.date} 访问 ${day.count} 次`"
+                  :aria-label="`${day.date} ${day.count === null ? '无可比数据' : day.count + ' 次访问'}`"
                 >
                   <span class="stats-page__trend-fill" :style="{ height: barPct(day.count) + '%' }"></span>
                   <span v-if="hoverIdx === i" class="stats-page__tip">
-                    <b>{{ day.count }}</b> 次
+                    <b>{{ day.count === null ? '无可比数据' : day.count + ' 次' }}</b>
                     <em>{{ day.date.slice(5) }}</em>
                   </span>
                 </div>
@@ -93,30 +105,26 @@
           <div class="stats-page__trend-summary">
             <div class="stats-page__summary-item">
               <span class="stats-page__summary-value">{{ formatNumber(rangeTotals.views) }}</span>
-              <span class="stats-page__summary-label">近 {{ days }} 天访问</span>
+              <span class="stats-page__summary-label">页面访问（PV）</span>
             </div>
             <div class="stats-page__summary-item">
-              <span class="stats-page__summary-value">{{ formatNumber(uniqueVisitors) }}</span>
-              <span class="stats-page__summary-label">独立访客</span>
+              <span class="stats-page__summary-value">{{ trackStats.unique_visitors === null ? '—' : formatNumber(trackStats.unique_visitors) }}</span>
+              <span class="stats-page__summary-label">独立浏览器（UV）</span>
             </div>
             <div class="stats-page__summary-item">
               <span class="stats-page__summary-value">{{ rangeTotals.perDay }}</span>
-              <span class="stats-page__summary-label">日均访问</span>
+              <span class="stats-page__summary-label">覆盖日均访问</span>
             </div>
             <div class="stats-page__summary-item">
               <span class="stats-page__summary-value">{{ rangeTotals.peak }}</span>
               <span class="stats-page__summary-label">单日峰值</span>
             </div>
           </div>
+          </div>
         </template>
-
-        <div v-else class="stats-page__chart-placeholder">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-          <span>近 {{ days }} 天还没有访问记录，有访客后这里会显示趋势</span>
-        </div>
       </section>
 
-      <div class="stats-page__grid">
+      <div v-if="trackStats && rangeTotals.days" class="stats-page__grid">
         <!-- Top Pages -->
         <section class="stats-page__panel" aria-labelledby="pages-title">
           <div class="stats-page__section-head">
@@ -128,7 +136,7 @@
               <span class="stats-page__page-no">{{ String(i + 1).padStart(2, '0') }}</span>
               <div class="stats-page__page-main">
                 <RouterLink v-if="page.internal" :to="page.path" class="stats-page__page-label">{{ page.label }}</RouterLink>
-                <a v-else :href="page.path" class="stats-page__page-label" target="_blank" rel="noopener">{{ page.label }}</a>
+                <span v-else class="stats-page__page-label">{{ page.label }}</span>
                 <span class="stats-page__page-path">{{ page.path }}</span>
               </div>
               <span class="stats-page__page-bar" aria-hidden="true">
@@ -196,7 +204,15 @@ import { computed, onMounted, ref } from 'vue'
 import { getStats, type SiteStats } from '@/api/blog'
 import { http } from '@/api/http'
 
-interface TrendDay { date: string; count: number }
+interface TrendDay { date: string; count: number | null }
+interface TrackStats {
+  timezone: string; total_views: number; unique_visitors: number | null
+  first_seen: string | null; last_seen: string | null; legacy_views: number
+  trend: TrendDay[]; top_pages: { path: string; count: number }[]
+  devices: { name: string; pct: number; count: number }[]
+  browsers: { name: string; pct: number; count: number }[]
+  referrers: { source: string; count: number }[]
+}
 
 const stats = ref<SiteStats | null>(null)
 const loading = ref(true)
@@ -209,7 +225,9 @@ const RANGE_OPTIONS = [
   { days: 90, label: '90 天' },
 ]
 
-const trackStats = ref<any>(null)
+const trackStats = ref<TrackStats | null>(null)
+const trendError = ref(false)
+let generation = 0
 const trendLoading = ref(true)
 const hoverIdx = ref(-1)
 
@@ -230,7 +248,7 @@ const overviewStats = computed(() => {
   const s = stats.value
   return [
     { label: '文章', value: formatNumber(s.posts), icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>' },
-    { label: '总浏览', value: formatNumber(s.total_views), icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>' },
+    { label: '文章累计阅读（含旧数据）', value: formatNumber(s.total_views), icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>' },
     { label: '评论', value: formatNumber(s.comments), icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>' },
     { label: '总字数', value: formatWords(s.total_words), icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>' },
   ]
@@ -248,42 +266,17 @@ const contentStats = computed(() => {
   ]
 })
 
-/* 后端 trend 只返回有数据的日期，这里补零成连续区间 */
-const trend = computed<TrendDay[]>(() => {
-  const raw: TrendDay[] = Array.isArray(trackStats.value?.trend) ? trackStats.value.trend : []
-  const byDate = new Map<string, number>()
-  for (const d of raw) byDate.set(String(d.date).slice(0, 10), Number(d.count) || 0)
-
-  const out: TrendDay[] = []
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  for (let i = days.value - 1; i >= 0; i--) {
-    const d = new Date(today.getTime() - i * 86400000)
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    out.push({ date: key, count: byDate.get(key) ?? 0 })
-  }
-  return out
-})
-
-const maxTrend = computed(() => Math.max(1, ...trend.value.map(d => d.count)))
-
-const axisTicks = computed(() => {
-  const max = maxTrend.value
-  return [max, Math.round(max / 2), 0].map(n => String(n))
-})
-
+const trend = computed(() => trackStats.value?.trend ?? [])
 const rangeTotals = computed(() => {
-  const views = trend.value.reduce((s, d) => s + d.count, 0)
-  const peak = trend.value.reduce((m, d) => Math.max(m, d.count), 0)
-  return { views, peak, perDay: (views / Math.max(days.value, 1)).toFixed(1) }
+  const values = trend.value.flatMap(d => d.count === null ? [] : [d.count])
+  const views = trackStats.value?.total_views ?? 0
+  return { views, peak: Math.max(0, ...values), days: values.length,
+    perDay: values.length ? (views / values.length).toFixed(1) : '—' }
 })
-
-const uniqueVisitors = computed(() => Number(trackStats.value?.unique_visitors) || 0)
-
-function barPct(count: number): number {
-  if (!count) return 0
-  return Math.max(2, Math.round((count / maxTrend.value) * 100))
-}
+const maxTrend = computed(() => Math.max(1, rangeTotals.value.peak))
+const axisTicks = computed(() => [maxTrend.value, maxTrend.value > 1 ? Math.round(maxTrend.value / 2) : "", 0])
+function barPct(count: number | null) { return count ? count / maxTrend.value * 100 : 0 }
+function bj(value: string) { return value.slice(0, 16).replace('T', ' ') }
 
 function showXLabel(i: number): boolean {
   const n = trend.value.length
@@ -347,14 +340,19 @@ function refPct(v: number): number {
 }
 
 async function loadTrackStats() {
+  const request = ++generation
+  const period = days.value
   trendLoading.value = true
+  trendError.value = false
+  trackStats.value = null
   try {
-    const { data } = await http.get(`/track/stats?days=${days.value}`)
-    trackStats.value = data
+    const { data } = await http.get<TrackStats>(`/track/stats?days=${period}`)
+    if (data.timezone !== 'Asia/Shanghai' || data.trend?.length !== period) throw new Error('统计口径不匹配')
+    if (request === generation) trackStats.value = data
   } catch {
-    // 非致命
+    if (request === generation) trendError.value = true
   } finally {
-    trendLoading.value = false
+    if (request === generation) trendLoading.value = false
   }
 }
 
@@ -378,6 +376,7 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.stats-page__quality { color: var(--color-text-soft); font-size: .9rem; line-height: 1.8; margin: 12px 0 18px; overflow-wrap: anywhere; }
 .stats-page {
   padding: var(--space-3xl) 0;
 }
@@ -650,7 +649,7 @@ onMounted(async () => {
 
 .stats-page__trend-fill {
   width: 100%;
-  min-height: 2px;
+  min-height: 0;
   background: linear-gradient(180deg, var(--color-accent), color-mix(in srgb, var(--color-accent) 55%, transparent));
   border-radius: 2px 2px 0 0;
   opacity: 0.85;

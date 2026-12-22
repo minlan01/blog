@@ -13,7 +13,8 @@
         aria-controls="nav-search-listbox"
         :aria-activedescendant="active >= 0 ? 'nav-search-opt-' + active : undefined"
         aria-label="搜索文章"
-        placeholder="搜索..."
+        maxlength="100"
+        placeholder="搜索文章…"
         autocomplete="off"
         spellcheck="false"
         @focus="onFocus"
@@ -51,7 +52,7 @@
         </ul>
 
         <div v-if="loading" class="nav-search__loading"><span class="nav-search__spinner"></span> 搜索中</div>
-        <p v-else-if="q.trim() && !items.length" class="nav-search__empty">没有匹配的文章，按 Enter 去全文搜索</p>
+        <p v-else-if="q.trim() && !items.length" class="nav-search__empty">{{ liveMessage }}，按 Enter 去全文搜索</p>
 
         <div v-if="q.trim()" class="nav-search__foot">
           <button class="nav-search__all" type="button" @mousedown.prevent @click="searchAll">
@@ -66,16 +67,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { http } from '@/api/http'
+import { getPosts } from '@/api/blog'
 
 interface Suggestion {
   id: number
   title: string
   slug: string
-  title_snippet?: string
-  content_snippet?: string
   category?: { name?: string } | null
   reading_time?: string
 }
@@ -111,13 +110,14 @@ function highlight(text: string, term: string) {
   return out + esc(text.slice(i))
 }
 
-const pillRow = computed(() => Math.max(0, active.value))
 
 function onFocus() {
   if (q.value.trim()) open.value = true
 }
 
 function onInput() {
+  generation++
+  items.value = []
   if (timer) clearTimeout(timer)
   const term = q.value.trim()
   active.value = -1
@@ -136,12 +136,12 @@ function onInput() {
 async function fetchSuggestions(term: string) {
   const gen = ++generation
   try {
-    const resp = await http.get('/posts', { params: { search: term, per_page: 6 } })
+    const resp = await getPosts({ search: term, per_page: 6 })
     if (gen !== generation) return
-    const raw: Suggestion[] = resp.data?.items || []
+    const raw: Suggestion[] = resp.items || []
     items.value = raw.map((item) => ({
       ...item,
-      html: item.title_snippet && /<mark>/.test(item.title_snippet) ? item.title_snippet : highlight(item.title, term),
+      html: highlight(item.title, term),
     }))
     liveMessage.value = items.value.length ? items.value.length + ' 条建议' : '没有匹配的文章'
   } catch {
@@ -159,6 +159,8 @@ function close() {
 }
 
 function clear() {
+  generation++
+  if (timer) clearTimeout(timer)
   q.value = ''
   items.value = []
   close()
@@ -169,7 +171,7 @@ function clear() {
 function openPost(item: Suggestion) {
   close()
   q.value = item.title
-  router.push('/posts/' + item.slug)
+  router.push({ name: 'post-detail', params: { slug: item.slug } })
 }
 
 function searchAll() {
@@ -180,6 +182,7 @@ function searchAll() {
 }
 
 function onKeydown(e: KeyboardEvent) {
+  if (e.isComposing) return
   if (e.key === 'ArrowDown') {
     e.preventDefault()
     if (!open.value && q.value.trim()) open.value = true
@@ -188,6 +191,7 @@ function onKeydown(e: KeyboardEvent) {
   }
   if (e.key === 'ArrowUp') {
     e.preventDefault()
+    if (q.value.trim()) open.value = true
     if (items.value.length) active.value = active.value <= 0 ? items.value.length - 1 : active.value - 1
     return
   }
@@ -212,22 +216,19 @@ function onDocumentPointerDown(e: PointerEvent) {
   if (open.value && rootEl.value && !rootEl.value.contains(e.target as Node)) close()
 }
 
-function onGlobalKeydown(e: KeyboardEvent) {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-    e.preventDefault()
-    inputEl.value?.focus()
-    inputEl.value?.select()
-  }
+function focus() {
+  inputEl.value?.focus()
+  inputEl.value?.select()
 }
+defineExpose({ focus })
 
 onMounted(() => {
   document.addEventListener('pointerdown', onDocumentPointerDown)
-  document.addEventListener('keydown', onGlobalKeydown)
 })
 
 onUnmounted(() => {
   document.removeEventListener('pointerdown', onDocumentPointerDown)
-  document.removeEventListener('keydown', onGlobalKeydown)
+  generation++
   if (timer) clearTimeout(timer)
 })
 </script>
@@ -318,10 +319,9 @@ onUnmounted(() => {
 .nav-search__dd {
   position: absolute;
   top: calc(100% + 10px);
-  left: 50%;
+  right: 0;
   width: min(400px, calc(100vw - 32px));
   padding: 6px;
-  translate: -50% 0;
   border-radius: 16px;
   background: var(--color-bg-deep);
   border: 1px solid var(--glass-border);

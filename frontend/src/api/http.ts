@@ -19,7 +19,7 @@ function cleanupCache() {
   }
 }
 
-const CACHEABLE_PATTERNS = ['/categories', '/tags', '/site/profile', '/stats']
+const CACHEABLE_PATTERNS = ['/categories', '/tags', '/site/profile']
 
 function getCacheKey(config: any): string | null {
   if (config.method !== 'get' || !config.url) return null

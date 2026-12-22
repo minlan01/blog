@@ -12,7 +12,7 @@
           <div class="about__intro">
             <span class="about__kicker">ABOUT</span>
             <h1>{{ displayName }}</h1>
-            <p class="about__role">{{ aboutRole }}</p>
+            <p class="about__role">{{ siteStore.role }}</p>
             <p class="about__summary">{{ aboutSummary }}</p>
           </div>
         </div>
@@ -192,7 +192,6 @@ function resetAvatar() {
 const profile = computed(() => siteStore.profile)
 
 const displayName = computed(() => profile.value?.display_name || profile.value?.site_name || '赤夜冥岚')
-const aboutRole = computed(() => profile.value?.about_role || '开发者 / 技术记录者 / 个人博客维护者')
 const aboutSummary = computed(() => profile.value?.about_summary || '这里是我沉淀学习、整理项目经验和记录想法的地方。比起把知识停留在脑子里，我更喜欢把一次次实践、踩坑和复盘写下来，让它们变成以后还能被自己和别人重新使用的内容。')
 
 const _defaultAboutMe = `你好，我是赤夜冥岚，也可以叫我 minlan01。来自中国云南，平时主要关注编程、Web 开发、自动化工具和各种能把想法做成真实作品的技术。

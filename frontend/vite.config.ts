@@ -16,7 +16,7 @@ export default defineConfig({
         manualChunks: {
           'vue-vendor': ['vue', 'vue-router', 'pinia'],
           'markdown-vendor': ['markdown-it', 'highlight.js'],
-          'editor-vendor': ['md-editor-v3'],
+          // 编辑器交给异步路由自动拆包，避免手动分组把入口共用的 Vite 预载函数一并收进来。
         },
       },
     },

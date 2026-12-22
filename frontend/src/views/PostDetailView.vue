@@ -2,15 +2,15 @@
   <div>
   <article class="detail" :class="{ 'detail--focus': focusMode }" v-if="post">
     <!-- Reading progress bar -->
-    <div class="detail__progress-bar">
-      <div class="detail__progress-fill" :style="{ width: readProgress + '%' }"></div>
+    <div class="detail__progress-bar" role="progressbar" aria-label="阅读进度" :aria-valuenow="Math.round(readProgress)">
+      <div class="detail__progress-fill" :style="{ transform: `scaleX(${readProgress / 100})` }"></div>
     </div>
 
     <div class="detail__wrap">
       <!-- Left: Article content -->
       <div class="detail__main">
         <nav class="detail__nav">
-          <RouterLink to="/posts" class="detail__back">
+          <RouterLink :to="postsLocation" class="detail__back">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
             返回文章列表
           </RouterLink>
@@ -27,7 +27,7 @@
             <div class="detail__meta">
               <span class="detail__category">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-                {{ post.category?.name || 'uncategorized' }}
+                {{ post.category?.name || '未分类' }}
               </span>
               <span class="detail__dot"></span>
               <span class="detail__meta-item">
@@ -69,7 +69,7 @@
         </div>
 
         <!-- Article body -->
-        <section class="detail__content prose" v-html="renderedHtml"></section>
+        <section ref="articleBody" class="detail__content prose" v-html="renderedHtml"></section>
 
         <!-- Reaction bar (like + bookmark) -->
         <div class="detail__reactions" v-if="post">
@@ -118,7 +118,7 @@
 
         <!-- Bottom nav -->
         <div class="detail__bottom-nav">
-          <RouterLink to="/posts" class="detail__back">
+          <RouterLink :to="postsLocation" class="detail__back">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
             返回文章列表
           </RouterLink>
@@ -131,7 +131,7 @@
             <RouterLink
               v-for="rp in relatedPosts"
               :key="rp.id"
-              :to="`/posts/${rp.slug}`"
+              :to="{ name: 'post-detail', params: { slug: rp.slug } }"
               class="detail__related-card"
             >
               <h4 class="detail__related-card-title">{{ rp.title }}</h4>
@@ -145,7 +145,7 @@
         <nav class="detail__adjacent" v-if="adjacentPosts.prev || adjacentPosts.next">
           <RouterLink
             v-if="adjacentPosts.prev"
-            :to="`/posts/${adjacentPosts.prev.slug}`"
+            :to="{ name: 'post-detail', params: { slug: adjacentPosts.prev.slug } }"
             class="detail__adjacent-link detail__adjacent-link--prev"
           >
             <span class="detail__adjacent-label">&larr; 上一篇</span>
@@ -154,7 +154,7 @@
           <span v-else></span>
           <RouterLink
             v-if="adjacentPosts.next"
-            :to="`/posts/${adjacentPosts.next.slug}`"
+            :to="{ name: 'post-detail', params: { slug: adjacentPosts.next.slug } }"
             class="detail__adjacent-link detail__adjacent-link--next"
           >
             <span class="detail__adjacent-label">下一篇 &rarr;</span>
@@ -179,15 +179,15 @@
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
             目录
           </h4>
-          <nav class="detail__toc-list">
+          <nav class="detail__toc-list" aria-label="文章目录">
             <a
               v-for="h in headings"
               :key="h.id"
               :href="'#' + h.id"
               class="detail__toc-item"
               :class="{ 'detail__toc-item--active': activeHeading === h.id, 'detail__toc-item--h3': h.level === 3 }"
-              :aria-current="activeHeading === h.id ? 'true' : undefined"
-              @click.prevent="scrollTo(h.id)"
+              :aria-current="activeHeading === h.id ? 'location' : undefined"
+              @click="goToHeading($event, h.id)"
             >{{ h.text }}</a>
           </nav>
         </div>
@@ -205,9 +205,10 @@
 
   <div v-else class="detail__empty">
     <div class="article-container detail__empty-inner">
-      <h1 class="detail__empty-title">404</h1>
+      <h1 class="detail__empty-title">{{ missing ? '404' : '暂时无法加载文章' }}</h1>
+      <button v-if="!missing" class="detail__back" type="button" @click="retry++">重试</button>
       <p class="detail__empty-text">{{ errorMessage || '请求的内容不存在或 API 不可用' }}</p>
-      <RouterLink to="/posts" class="detail__back">返回文章列表</RouterLink>
+      <RouterLink :to="postsLocation" class="detail__back">返回文章列表</RouterLink>
     </div>
   </div>
 
@@ -229,6 +230,7 @@
         class="detail__toc-fab"
         @click="mobileTocOpen = !mobileTocOpen"
         aria-label="文章目录"
+        :aria-expanded="mobileTocOpen"
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
       </button>
@@ -240,14 +242,14 @@
             <span>目录</span>
             <button @click="mobileTocOpen = false" aria-label="关闭">&times;</button>
           </div>
-          <nav class="detail__toc-panel-list">
+          <nav class="detail__toc-panel-list" aria-label="文章目录">
             <a
               v-for="h in headings"
               :key="h.id"
               :href="'#' + h.id"
               :class="{ 'active': activeHeading === h.id, 'is-h3': h.level === 3 }"
-              :aria-current="activeHeading === h.id ? 'true' : undefined"
-              @click.prevent="scrollTo(h.id); mobileTocOpen = false"
+              :aria-current="activeHeading === h.id ? 'location' : undefined"
+              @click="goToHeading($event, h.id)"
             >{{ h.text }}</a>
           </nav>
         </div>
@@ -258,7 +260,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, onWatcherCleanup, ref, watch } from 'vue'
 import { markPageReady } from '@/composables/usePageReady'
 import { useRoute, useRouter } from 'vue-router'
 import { getPostBySlug, getRelatedPosts, getAdjacentPosts } from '@/api/blog'
@@ -268,23 +270,26 @@ import { renderMarkdown } from '@/utils/markdown'
 import { useAuthStore } from '@/stores/auth'
 import { useSeo } from '@/composables/useSeo'
 import { useFontSize } from '@/composables/useFontSize'
+import { useReadingProgress } from '@/composables/useReadingProgress'
 import CommentSection from '@/components/blog/CommentSection.vue'
 import PostReactions from '@/components/blog/PostReactions.vue'
 import type { PostDetail, PostSummary } from '@/types/blog'
 
 const route = useRoute()
 const router = useRouter()
+const back = router.options.history.state.back
+const postsLocation = typeof back === 'string' && /^\/posts\/?(?:[?#]|$)/.test(back) ? back : '/posts'
 const authStore = useAuthStore()
-useSeo()
 
 const post = ref<PostDetail | null>(null)
 const relatedPosts = ref<PostSummary[]>([])
 const adjacentPosts = ref<{ prev: AdjacentPost | null; next: AdjacentPost | null }>({ prev: null, next: null })
 const loading = ref(true)
 const errorMessage = ref('')
-const activeHeading = ref('')
+const missing = ref(false)
+const retry = ref(0)
 const lightboxSrc = ref<string | null>(null)
-const readProgress = ref(0)
+const { articleBody, readProgress, activeHeading, headings, scheduleMeasure, scrollToHash } = useReadingProgress()
 const { scale: fontScale, increase: fontIncrease, decrease: fontDecrease } = useFontSize()
 const mobileTocOpen = ref(false)
 // 专注阅读：隐藏侧栏目录与文末互动区，只留正文
@@ -295,7 +300,7 @@ function toggleFocus() {
   localStorage.setItem(FOCUS_KEY, focusMode.value ? '1' : '0')
 }
 function onKeydown(e: KeyboardEvent) {
-  if (e.key === 'Escape' && focusMode.value) {
+  if (e.key === 'Escape' && focusMode.value && !e.defaultPrevented && !document.querySelector('dialog[open]')) {
     focusMode.value = false
     localStorage.setItem(FOCUS_KEY, '0')
   }
@@ -306,52 +311,23 @@ const currentUrl = ref('')
 
 const renderedHtml = computed(() => renderMarkdown(post.value?.content_markdown || ''))
 
-interface Heading { id: string; text: string; level: number }
+watch([fontScale, focusMode], scheduleMeasure, { flush: 'post' })
+// 直达锚点时，须等异步正文挂载；同页切换目录则只需响应 hash。
+watch([articleBody, () => route.hash], ([, hash]) => scrollToHash(hash), { flush: 'post' })
 
-const headings = computed<Heading[]>(() => {
-  if (!post.value) return []
-  const html = renderedHtml.value
-  const result: Heading[] = []
-  const re = /<h([23])[^>]*id="([^"]*)"[^>]*>(.*?)<\/h[23]>/gi
-  let m
-  while ((m = re.exec(html)) !== null) {
-    result.push({ level: parseInt(m[1]), id: m[2], text: m[3].replace(/<[^>]+>/g, '') })
-  }
-  return result
-})
+function goToHeading(event: MouseEvent, id: string) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+  event.preventDefault()
+  mobileTocOpen.value = false
+  const hash = '#' + decodeURIComponent(id)
+  if (route.hash === hash) scrollToHash(hash)
+  else void router.replace({ path: route.path, query: route.query, hash })
+}
 
 function formatDate(value: string) {
   return new Date(value).toLocaleDateString('zh-CN', {
     year: 'numeric', month: 'long', day: 'numeric'
   })
-}
-
-function scrollTo(id: string) {
-  const el = document.getElementById(id)
-  if (el) {
-    const y = el.getBoundingClientRect().top + window.scrollY - 80
-    window.scrollTo({ top: y, behavior: 'smooth' })
-  }
-}
-
-function updateActiveHeading() {
-  for (let i = headings.value.length - 1; i >= 0; i--) {
-    const el = document.getElementById(headings.value[i].id)
-    if (el && el.getBoundingClientRect().top <= 100) {
-      activeHeading.value = headings.value[i].id
-      return
-    }
-  }
-  activeHeading.value = headings.value[0]?.id || ''
-
-  // Update reading progress
-  const article = document.querySelector('.detail__content')
-  if (article) {
-    const rect = article.getBoundingClientRect()
-    const scrolled = -rect.top
-    const total = rect.height - window.innerHeight + 200
-    readProgress.value = Math.min(100, Math.max(0, (scrolled / total) * 100))
-  }
 }
 
 function copyPostLink() {
@@ -365,32 +341,20 @@ function goLogin() {
   router.push({ path: '/login', query: { redirect: route.fullPath } })
 }
 
-let _scrollTicking = false
-function onScroll() {
-  if (_scrollTicking) return
-  _scrollTicking = true
-  requestAnimationFrame(() => {
-    updateActiveHeading()
-    _scrollTicking = false
-  })
-}
-
 onMounted(() => {
-  window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('keydown', onKeydown)
 })
 
 onUnmounted(() => {
-  window.removeEventListener('scroll', onScroll)
   window.removeEventListener('keydown', onKeydown)
   document.querySelectorAll('script[type="application/ld+json"]').forEach(el => el.remove())
 })
 
 // Enhance content with copy buttons and lightbox
-function enhanceContent() {
-  nextTick(() => {
+watch(articleBody, (body) => {
+  if (body) {
     // Add copy buttons and language labels to code blocks
-    document.querySelectorAll('.detail__content pre').forEach((pre) => {
+    body.querySelectorAll('pre').forEach((pre) => {
       if (pre.querySelector('.code-copy-btn')) return
       const code = pre.querySelector('code')
       const btn = document.createElement('button')
@@ -421,7 +385,7 @@ function enhanceContent() {
     })
 
     // Add lightbox + lazy loading to images
-    document.querySelectorAll('.detail__content img').forEach((img) => {
+    body.querySelectorAll('img').forEach((img) => {
       if ((img as HTMLElement).dataset.lightboxEnabled) return
       ;(img as HTMLElement).dataset.lightboxEnabled = '1'
       ;(img as HTMLImageElement).loading = 'lazy'
@@ -430,29 +394,31 @@ function enhanceContent() {
         lightboxSrc.value = (img as HTMLImageElement).src
       })
     })
-  })
-}
+  }
+}, { flush: 'post' })
 
 function closeLightbox() {
   lightboxSrc.value = null
 }
 
-watch(renderedHtml, enhanceContent)
-
 async function loadPost(slug: string) {
+  // 路由切换或组件卸载后，旧请求不能再更新正文、标题或就绪信号。
+  let stale = false
+  onWatcherCleanup(() => { stale = true })
   loading.value = true
+  missing.value = false
   errorMessage.value = ''
   post.value = null
   relatedPosts.value = []
-  window.scrollTo({ top: 0, behavior: 'auto' })
+  adjacentPosts.value = { prev: null, next: null }
+  mobileTocOpen.value = false
+  window.scrollTo({ top: 0, behavior: 'instant' })
 
   try {
-    post.value = await getPostBySlug(slug)
+    const detail = await getPostBySlug(slug)
+    if (stale) return
+    post.value = detail
     if (post.value) {
-      document.title = `${post.value.title} — 赤夜冥岚的编程小屋`
-      route.meta.postTitle = post.value.title
-      route.meta.postDescription = post.value.summary
-      route.meta.postImage = post.value.cover_image || undefined
       useSeo({
         title: post.value.title,
         description: post.value.summary,
@@ -466,22 +432,17 @@ async function loadPost(slug: string) {
       // Inject JSON-LD structured data
       injectJsonLd(post.value)
 
-      // Load related posts
-      try {
-        relatedPosts.value = await getRelatedPosts(slug)
-      } catch {
-        // Non-critical, ignore
-      }
-      // 加载上下篇
-      try {
-        adjacentPosts.value = await getAdjacentPosts(slug)
-      } catch {
-        // Non-critical
-      }
+      // 两个补充模块独立加载，失败不影响正文或彼此。
+      const [related, adjacent] = await Promise.allSettled([getRelatedPosts(slug), getAdjacentPosts(slug)])
+      if (stale) return
+      if (related.status === 'fulfilled') relatedPosts.value = related.value
+      if (adjacent.status === 'fulfilled') adjacentPosts.value = adjacent.value
     }
   } catch (error: any) {
+    if (stale) return
     if (isAxiosError(error)) {
       if (error.response?.status === 404) {
+        missing.value = true
         errorMessage.value = '文章不存在或链接已失效'
       } else {
         errorMessage.value = error.response?.data?.detail || '请求失败，请稍后重试'
@@ -490,9 +451,11 @@ async function loadPost(slug: string) {
       errorMessage.value = '发生未知错误，请稍后重试'
     }
   } finally {
-    loading.value = false
-    // 失败 / 无数据时也放行，避免过渡干等
-    markPageReady()
+    if (!stale) {
+      loading.value = false
+      // 失败 / 无数据时也放行，避免过渡干等
+      markPageReady()
+    }
   }
 }
 
@@ -527,8 +490,8 @@ function injectJsonLd(p: PostDetail) {
 }
 
 watch(
-  () => route.params.slug,
-  (slug) => {
+  [() => route.params.slug, retry],
+  ([slug]) => {
     if (typeof slug === 'string' && slug) {
       loadPost(slug)
     }
@@ -1194,7 +1157,7 @@ watch(
 .detail__progress-fill {
   height: 100%;
   background: var(--color-accent-gradient);
-  transition: width 0.1s linear;
+  transform-origin: left;
   border-radius: 0 2px 2px 0;
 }
 

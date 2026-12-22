@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { getSiteProfile } from '@/api/blog'
 import type { SiteProfile } from '@/types/blog'
 
@@ -8,16 +8,11 @@ export const useSiteStore = defineStore('site', () => {
   const loading = ref(false)
   const error = ref(false)
 
-  /* 站点统计 */
-  const postCount = ref(0)
-  const tagCount = ref(0)
-  const categoryCount = ref(0)
-
-  function setStats(stats: { posts: number; tags: number; categories: number }) {
-    postCount.value = stats.posts
-    tagCount.value = stats.tags
-    categoryCount.value = stats.categories
-  }
+  // 旧档案沿用最初的职业描述；后台设置新称谓后优先使用新值。
+  const role = computed(() => {
+    const value = profile.value?.about_role?.trim()
+    return !value || value === '菜鸟AI全栈工程师' ? 'AI Agent 全栈开发工程师' : value
+  })
 
   async function loadProfile(force = false) {
     if (profile.value && !force) return
@@ -33,5 +28,5 @@ export const useSiteStore = defineStore('site', () => {
     }
   }
 
-  return { profile, loading, error, loadProfile, postCount, tagCount, categoryCount, setStats }
+  return { profile, loading, error, loadProfile, role }
 })

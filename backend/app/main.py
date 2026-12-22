@@ -91,6 +91,21 @@ async def log_requests(request: Request, call_next):
     return response
 
 
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request: Request, exc: RequestValidationError):
+    if request.url.path.rstrip("/") == f"{settings.API_V1_PREFIX}/track":
+        # 只记录已知字段和错误类型，绝不输出原始请求或访客标识。
+        for item in exc.errors()[:3]:
+            field = next((x for x in item["loc"] if x in ("path", "referrer")), "body")
+            logger.warning("analytics page=invalid field=%s reason=%s", field, item["type"])
+        return JSONResponse(status_code=422, content={"detail": "Invalid page event"})
+    return await request_validation_exception_handler(request, exc)
+
+
 # ── 全局异常处理 ──
 from app.core.exceptions import BlogError
 

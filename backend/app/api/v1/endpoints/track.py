@@ -1,26 +1,23 @@
-"""访问统计：采集端点 + 聚合查询"""
-import hashlib
-import time
-from collections import defaultdict
+"""匿名页面采集；旧 IP 统计单独保留，不与浏览器标识混算。"""
+import logging
+import re
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlsplit
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, Field
 from slowapi import Limiter
-from slowapi.util import get_remote_address
 from sqlalchemy import func, select
 
 from app.api.v1.deps import DBSession, SuperAdmin
-from app.core.cache import cache_get, cache_set
+from app.core.analytics import client_address, reserve, visitor
 from app.models.page_view import PageView
 
 router = APIRouter(prefix="/track", tags=["tracking"])
-limiter = Limiter(key_func=get_remote_address)
-
-# 内存去重：ip_hash+path → 最后记录时间（10 秒内同 IP+同路径不重复记录）
-_dedup: dict[str, float] = {}
-_DEDUP_TTL = 10  # 秒
-_DEDUP_MAX = 5000
+limiter = Limiter(key_func=client_address)
+logger = logging.getLogger("blog")
+BEIJING = timezone(timedelta(hours=8))
+_PUBLIC = re.compile(r"/(?:posts(?:/[^/?#]+)?|category/[^/?#]+|about|link|archive|tags|message-board|search)?")
 
 # 搜索引擎识别
 _SEARCH_ENGINES = {
@@ -63,151 +60,77 @@ def _parse_browser(ua: str) -> str:
 def _parse_referrer(referrer: str) -> str:
     if not referrer:
         return "直接访问"
-    ref_lower = referrer.lower()
-    for engine_key, engine_name in _SEARCH_ENGINES.items():
-        if engine_key in ref_lower:
-            return engine_name
-    # 提取域名
     try:
-        from urllib.parse import urlparse
-        host = urlparse(referrer).hostname or "外部链接"
-        return host
-    except Exception:
-        return "外部链接"
+        url = urlsplit(referrer)
+        host = url.hostname if url.scheme in ("http", "https") else None
+    except ValueError:
+        host = None
+    if not host:
+        return "其他"
+    for name, label in _SEARCH_ENGINES.items():
+        if name in host.split("."):
+            return label
+    return host[:100]
 
 
 @router.post("", status_code=204)
 @limiter.limit("30/minute")
 def track(request: Request, response: Response, body: TrackPayload, db: DBSession):
-    """记录一次页面访问。防爆破：
-    1. IP 维度 30 次/分钟 rate limit
-    2. 同 IP + 同路径 10 秒内去重
-    3. path 字段严格校验（必须以 / 开头）
-    """
-    # 校验路径格式
-    if not body.path.startswith("/"):
-        raise HTTPException(status_code=400)
-
-    # 忽略静态资源和 API 调用
-    if any(body.path.startswith(p) for p in ["/assets/", "/api/", "/sw.js", "/manifest.json"]):
-        return Response(status_code=204)
-
-    # 取真实 IP
-    ip = (
-        request.headers.get("x-real-ip")
-        or request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-        or request.client.host if request.client else "unknown"
-    )
-    ip_hash = hashlib.md5(ip.encode()).hexdigest()[:8]
-
-    # 去重检查
-    dedup_key = f"{ip_hash}:{body.path}"
-    now = time.time()
-    if dedup_key in _dedup and now - _dedup[dedup_key] < _DEDUP_TTL:
-        return Response(status_code=204)
-
-    # 惰性清理过期去重项
-    if len(_dedup) > _DEDUP_MAX:
-        expired = [k for k, t in _dedup.items() if now - t > _DEDUP_TTL]
-        for k in expired:
-            _dedup.pop(k, None)
-
-    _dedup[dedup_key] = now
-
-    # 解析 UA
-    ua = request.headers.get("user-agent", "")
-
-    # 解析来源
-    ref_source = _parse_referrer(body.referrer)
-
-    # 写入（同步，SQLite 单条 INSERT 极快）
-    db.add(PageView(
-        path=body.path,
-        device=_parse_device(ua),
-        browser=_parse_browser(ua),
-        referrer_source=ref_source,
-        ip_hash=ip_hash,
-    ))
-    db.commit()
-
+    path = body.path.rstrip("/") or "/"
+    reason = "nonpublic"
+    if _PUBLIC.fullmatch(path) and not body.path.startswith("//"):
+        ident, reason = visitor(request, db)
+        if ident:
+            if reserve(db, ident, "page:" + path, timedelta(seconds=10)):
+                ua = request.headers.get("user-agent", "")
+                db.add(PageView(path=path, visitor_hash=ident, device=_parse_device(ua),
+                                browser=_parse_browser(ua), referrer_source=_parse_referrer(body.referrer)))
+                db.commit()
+                reason = "stored"
+            else:
+                reason = "duplicate"
+    logger.info("analytics page=%s", reason)
     return Response(status_code=204)
 
 
+def _local(ts: datetime) -> datetime:
+    return ts.replace(tzinfo=timezone.utc).astimezone(BEIJING)
+
+
 @router.get("/stats")
-def get_track_stats(admin: SuperAdmin, db: DBSession, days: int = 30):
-    """聚合查询访问统计（后台用）。缓存 2 分钟。"""
-    cache_key = f"track:stats:{days}"
-    cached = cache_get(cache_key)
-    if cached:
-        return cached
+def get_track_stats(admin: SuperAdmin, db: DBSession, days: int = Query(30, ge=1, le=90)):
+    now = datetime.now(BEIJING)
+    first_day = now.date() - timedelta(days=days - 1)
+    since = datetime.combine(first_day, datetime.min.time(), BEIJING).astimezone(timezone.utc).replace(tzinfo=None)
+    until = now.astimezone(timezone.utc).replace(tzinfo=None)
+    in_range = (PageView.created_at >= since, PageView.created_at <= until)
+    current = (*in_range, PageView.visitor_hash.is_not(None))
+    legacy = db.scalar(select(func.count(PageView.id)).where(*in_range, PageView.visitor_hash.is_(None)))
+    first, last = db.execute(select(func.min(PageView.created_at), func.max(PageView.created_at)).where(
+        PageView.visitor_hash.is_not(None), PageView.created_at <= until)).one()
+    total, unique = db.execute(select(func.count(PageView.id), func.count(func.distinct(PageView.visitor_hash))).where(*current)).one()
+    if db.get_bind().dialect.name == "sqlite":
+        day = func.date(PageView.created_at, "+8 hours")
+    else:
+        day = func.date(func.convert_tz(PageView.created_at, "+00:00", "+08:00"))
+    grouped = {str(d): n for d, n in db.execute(select(day, func.count()).where(*current).group_by(day))}
+    dates = [first_day + timedelta(days=i) for i in range(days)]
+    start = _local(first).date() if first else None
+    trend = [{"date": str(d), "count": grouped.get(str(d), 0) if start and d >= start else None} for d in dates]
 
-    since = datetime.now(timezone.utc) - timedelta(days=days)
+    def counts(column, label, limit=None):
+        stmt = select(column, func.count()).where(*current).group_by(column).order_by(func.count().desc(), column)
+        if limit:
+            stmt = stmt.limit(limit)
+        return [{label: value, "count": n, "pct": round(n / total * 100) if total else 0}
+                for value, n in db.execute(stmt)]
 
-    # 总访问量
-    total = db.scalar(
-        select(func.count()).select_from(PageView).where(PageView.created_at >= since)
-    ) or 0
-
-    # 设备分布
-    device_rows = db.execute(
-        select(PageView.device, func.count().label("c"))
-        .where(PageView.created_at >= since)
-        .group_by(PageView.device)
-        .order_by(func.count().desc())
-    ).all()
-
-    # 浏览器分布
-    browser_rows = db.execute(
-        select(PageView.browser, func.count().label("c"))
-        .where(PageView.created_at >= since)
-        .group_by(PageView.browser)
-        .order_by(func.count().desc())
-    ).all()
-
-    # 来源分布
-    referrer_rows = db.execute(
-        select(PageView.referrer_source, func.count().label("c"))
-        .where(PageView.created_at >= since)
-        .group_by(PageView.referrer_source)
-        .order_by(func.count().desc())
-        .limit(10)
-    ).all()
-
-    # 按天趋势
-    trend_rows = db.execute(
-        select(
-            func.date(PageView.created_at).label("d"),
-            func.count().label("c"),
-        )
-        .where(PageView.created_at >= since)
-        .group_by(func.date(PageView.created_at))
-        .order_by(func.date(PageView.created_at))
-    ).all()
-
-    # 页面排行
-    page_rows = db.execute(
-        select(PageView.path, func.count().label("c"))
-        .where(PageView.created_at >= since)
-        .group_by(PageView.path)
-        .order_by(func.count().desc())
-        .limit(10)
-    ).all()
-
-    # 唯一访客数
-    unique_visitors = db.scalar(
-        select(func.count(func.distinct(PageView.ip_hash)))
-        .where(PageView.created_at >= since)
-    ) or 0
-
-    result = {
-        "total_views": total,
-        "unique_visitors": unique_visitors,
-        "devices": [{"name": r.device, "count": r.c, "pct": round(r.c / total * 100) if total else 0} for r in device_rows],
-        "browsers": [{"name": r.browser, "count": r.c, "pct": round(r.c / total * 100) if total else 0} for r in browser_rows],
-        "referrers": [{"source": r.referrer_source, "count": r.c} for r in referrer_rows],
-        "trend": [{"date": str(r.d), "count": r.c} for r in trend_rows],
-        "top_pages": [{"path": r.path, "count": r.c} for r in page_rows],
+    return {
+        "total_views": total, "unique_visitors": unique if first else None,
+        "first_seen": _local(first).isoformat() if first else None,
+        "last_seen": _local(last).isoformat() if last else None,
+        "legacy_views": legacy, "timezone": "Asia/Shanghai", "trend": trend,
+        "devices": counts(PageView.device, "name"), "browsers": counts(PageView.browser, "name"),
+        "referrers": counts(PageView.referrer_source, "source", 10),
+        "top_pages": counts(PageView.path, "path", 10),
     }
-
-    cache_set(cache_key, result, 120)
-    return result

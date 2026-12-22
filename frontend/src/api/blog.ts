@@ -1,4 +1,5 @@
 import { http } from './http'
+import { metricHeaders } from './analytics'
 import type { Category, FriendLink, PaginatedResponse, PostDetail, PostSummary, SiteProfile, Tag } from '@/types/blog'
 
 export async function getSiteProfile() {
@@ -17,7 +18,7 @@ export async function searchPosts(query: string) {
 }
 
 export async function getPostBySlug(slug: string) {
-  const { data } = await http.get<PostDetail>(`/posts/${slug}`)
+  const { data } = await http.get<PostDetail>(`/posts/${slug}`, { headers: metricHeaders() })
   return data
 }
 

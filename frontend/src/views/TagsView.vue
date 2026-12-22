@@ -5,7 +5,7 @@
         <p class="tags-page__eyebrow">TAG INDEX</p>
         <h1 class="tags-page__title">标签</h1>
         <p class="tags-page__count" v-if="tags.length">
-          {{ totalPosts }} 篇文章 · {{ tags.length }} 个标签<span v-if="activeCount">{{ ` · 最热「${hottest.name}」${hottest.post_count} 篇` }}</span>
+          {{ tags.length }} 个标签<span v-if="hottest?.post_count"> · 最热「{{ hottest.name }}」{{ hottest.post_count }} 篇</span>
         </p>
       </header>
 
@@ -13,6 +13,7 @@
         <div v-for="n in 8" :key="n" class="tags-page__skeleton skeleton-shimmer"></div>
       </div>
 
+      <ErrorBanner v-else-if="failed" visible role="alert" title="标签加载失败" description="请检查网络连接后重试。" @retry="loadTags" />
       <EmptyState
         v-else-if="tags.length === 0"
         icon="tag"
@@ -75,7 +76,7 @@
               @focusout="hoveredId = null"
             >
               <span class="tags-page__rank-no">{{ String(i + 1).padStart(2, '0') }}</span>
-              <RouterLink :to="`/posts?tag=${tag.slug}`" class="tags-page__rank-name">{{ tag.name }}</RouterLink>
+              <RouterLink :to="{ path: '/posts', query: { tag: tag.slug } }" class="tags-page__rank-name">{{ tag.name }}</RouterLink>
               <span class="tags-page__rank-bar" aria-hidden="true">
                 <span class="tags-page__rank-fill" :style="{ width: barWidth(tag.post_count) }"></span>
               </span>
@@ -88,7 +89,7 @@
           <RouterLink
             v-for="tag in filtered"
             :key="tag.id"
-            :to="`/posts?tag=${tag.slug}`"
+            :to="{ path: '/posts', query: { tag: tag.slug } }"
             class="tags-page__tag"
             :class="{ 'tags-page__tag--hot': tag.post_count === maxCount, 'tags-page__tag--hl': hoveredId === tag.id }"
             :style="{ fontSize: tagFontSize(tag.post_count) + 'rem' }"
@@ -107,7 +108,7 @@
           </p>
           <ul class="tags-page__graph-list" aria-label="标签链接列表">
             <li v-for="tag in filtered" :key="'l' + tag.id">
-              <RouterLink :to="`/posts?tag=${tag.slug}`">{{ tag.name }}（{{ tag.post_count }}）</RouterLink>
+              <RouterLink :to="{ path: '/posts', query: { tag: tag.slug } }">{{ tag.name }}（{{ tag.post_count }}）</RouterLink>
             </li>
           </ul>
         </div>
@@ -118,7 +119,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import ErrorBanner from '@/components/common/ErrorBanner.vue'
 import { getTagsCloud, type TagWithCount } from '@/api/blog'
 import TagGraph from '@/components/blog/TagGraph.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -132,17 +134,16 @@ const VIEWS: { id: ViewMode; label: string; icon: string }[] = [
 
 const tags = ref<TagWithCount[]>([])
 const loading = ref(true)
+const failed = ref(false)
 const query = ref('')
 const view = ref<ViewMode>('cloud')
 // 密度矩阵当前悬停/聚焦的标签：联动词云缩放
 const hoveredId = ref<number | null>(null)
 
-const totalPosts = computed(() => tags.value.reduce((sum, t) => sum + t.post_count, 0))
-const maxCount = computed(() => (tags.value.length ? Math.max(...tags.value.map(t => t.post_count)) : 0))
 const hottest = computed(() =>
-  tags.value.reduce((a, b) => (b.post_count > a.post_count ? b : a), tags.value[0] ?? { name: '', post_count: 0 } as TagWithCount),
+  tags.value.reduce((a, b) => (b.post_count > a.post_count ? b : a), tags.value[0]),
 )
-const activeCount = computed(() => tags.value.length)
+const maxCount = computed(() => hottest.value?.post_count ?? 0)
 
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
@@ -153,8 +154,7 @@ const filtered = computed(() => {
 const ranked = computed(() => [...filtered.value].sort((a, b) => b.post_count - a.post_count || a.name.localeCompare(b.name)))
 
 function barWidth(count: number): string {
-  if (!maxCount.value) return '0%'
-  return Math.max(8, Math.round((count / maxCount.value) * 100)) + '%'
+  return maxCount.value ? `${(count / maxCount.value) * 100}%` : '0%'
 }
 
 function tagFontSize(count: number): number {
@@ -166,23 +166,28 @@ function tagFontSize(count: number): number {
   return 0.85 + ratio * 0.8 // 0.85rem ~ 1.65rem
 }
 
-onMounted(async () => {
+onMounted(() => {
   try {
     const saved = localStorage.getItem('blog-tags-view')
     if (saved === 'graph' || saved === 'cloud') view.value = saved
   } catch {
     // ignore
   }
+  loadTags()
+})
+
+async function loadTags() {
+  loading.value = true
+  failed.value = false
   try {
     tags.value = await getTagsCloud()
   } catch {
-    // ignore
+    failed.value = true
   } finally {
     loading.value = false
   }
-})
+}
 
-import { watch } from 'vue'
 watch(view, (v) => {
   try {
     localStorage.setItem('blog-tags-view', v)

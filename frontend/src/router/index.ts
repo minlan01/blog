@@ -1,3 +1,5 @@
+import { useSeo } from '@/composables/useSeo'
+import { useAuthStore } from '@/stores/auth'
 import { nextTick } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import DefaultLayout from '@/layouts/DefaultLayout.vue'
@@ -14,7 +16,7 @@ const router = createRouter({
           path: '',
           name: 'home',
           component: () => import('@/views/HomeView.vue'),
-          meta: { title: '首页', description: '赤夜冥岚的编程小屋 — 分享编程技术、项目经验与开发心得', vtReady: true },
+          meta: { title: '首页', description: '赤夜冥岚的编程小屋 — AI Agent 全栈开发工程师的个人博客，记录智能体开发、前后端工程与技术复盘。', vtReady: true },
         },
         {
           path: 'posts',
@@ -33,7 +35,7 @@ const router = createRouter({
           path: 'about',
           name: 'about',
           component: () => import('@/views/AboutView.vue'),
-          meta: { title: '关于', description: '了解赤夜冥岚 — 一个热爱技术的开发者' },
+          meta: { title: '关于', description: '了解赤夜冥岚 — AI Agent 全栈开发工程师' },
         },
         {
           path: 'login',
@@ -148,61 +150,23 @@ const router = createRouter({
   ],
   scrollBehavior(to, _from, savedPosition) {
     if (savedPosition) return savedPosition
-    if (to.hash) return { el: to.hash, behavior: 'smooth' }
+    if (to.hash && to.name === 'post-detail') return false
+    if (to.hash) return { el: to.hash, behavior: prefersReducedMotion() ? 'instant' : 'smooth' }
     // out-in 动画期间不 smooth，避免视觉冲突
     return { top: 0 }
   },
 })
 
-// ── 路由预加载：hover 导航链接时预取目标页面 JS chunk ──
-// 让点击后几乎零延迟渲染，不需要等下载
-router.afterEach((to) => {
-  const route = to.matched[0]
-  const comp = route?.components?.default as any
-  if (typeof comp === 'function') {
-    comp()
-  }
-})
-
-// Auth guard
-let cachedUserRole: string | null = null
-
-router.beforeEach(async (to, _from, next) => {
-  const token = sessionStorage.getItem('token')
-
-  if (to.meta.requiresAuth && !token) {
-    next({ name: 'login', query: { redirect: to.fullPath } })
-    return
-  }
-
-  if (to.meta.requiresAdmin) {
-    if (!token) {
-      next({ name: 'login', query: { redirect: to.fullPath } })
-      return
-    }
-    // 如果已缓存角色是 admin，直接放行（避免每次跳转都请求）
-    if (cachedUserRole === 'super_admin') {
-      next()
-      return
-    }
-    try {
-      const { getProfile } = await import('@/api/auth')
-      const user = await getProfile()
-      cachedUserRole = user.role
-      if (user.role !== 'super_admin') {
-        next({ name: 'home' })
-        return
-      }
-    } catch {
-      sessionStorage.removeItem('token')
-      localStorage.removeItem('refresh_token')  // 清理旧版残留
-      cachedUserRole = null
-      next({ name: 'login', query: { redirect: to.fullPath } })
-      return
-    }
-  }
-
-  next()
+// 权限只读当前会话，复用首屏恢复请求；退出或切换用户后不保留路由级角色缓存。
+router.beforeEach(async (to) => {
+  if (!to.meta.requiresAuth && !to.meta.requiresAdmin) return
+  const auth = useAuthStore()
+  const login = { name: 'login', query: { redirect: to.fullPath } }
+  if (!auth.isLoggedIn) return login
+  if (!to.meta.requiresAdmin) return
+  await auth.ensureUser()
+  if (!auth.isLoggedIn) return login
+  if (!auth.isAdmin) return { name: 'home' }
 })
 
 // ── 路由切换编排（View Transitions，渐进增强）──
@@ -249,35 +213,14 @@ router.beforeEach((to, from) => {
   })
 })
 
-// 动态更新页面标题 + SEO meta tags
-router.afterEach((to) => {
-  const base = '赤夜冥岚的编程小屋'
-  const pageTitle = to.meta.title as string | undefined
-  const fullTitle = pageTitle ? `${pageTitle} — ${base}` : base
-  document.title = fullTitle
-
-  // Update meta tags
-  const defaultDescription = '赤夜冥岚的编程小屋 — 基于代码与文字构建的个人技术空间'
-  const description = to.meta.description as string | undefined
-  setMeta('name', 'description', description || defaultDescription)
-  setMeta('property', 'og:title', fullTitle)
-  setMeta('property', 'og:description', description || defaultDescription)
-  setMeta('property', 'og:url', `${window.location.origin}${to.path}`)
-  setMeta('property', 'og:type', 'website')
-  setMeta('property', 'og:site_name', base)
-  setMeta('name', 'twitter:card', 'summary_large_image')
-  setMeta('name', 'twitter:title', fullTitle)
-  setMeta('name', 'twitter:description', description || defaultDescription)
+// 详情正文加载后由页面补齐元数据，章节跳转不必重设。
+router.afterEach((to, from, failure) => {
+  if (failure || (to.name === 'post-detail' && to.path === from.path)) return
+  useSeo({
+    title: to.meta.title as string | undefined,
+    description: to.meta.description as string | undefined,
+    url: window.location.origin + to.path,
+  })
 })
-
-function setMeta(attr: string, key: string, content: string) {
-  let el = document.querySelector(`meta[${attr}="${key}"]`)
-  if (!el) {
-    el = document.createElement('meta')
-    el.setAttribute(attr, key)
-    document.head.appendChild(el)
-  }
-  el.setAttribute('content', content)
-}
 
 export default router

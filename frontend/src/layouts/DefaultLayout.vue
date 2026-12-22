@@ -2,11 +2,13 @@
   <AnimatedBackground />
   <a href="#main-content" class="skip-link">跳到主要内容</a>
   <div class="shell">
-    <AppNavbar
+    <AppNavbar ref="navbar"
       :is-logged-in="authStore.isLoggedIn"
       :username="authStore.username"
       :is-admin="authStore.isAdmin"
       :avatar="(authStore.user as any)?.avatar"
+      :show-music="showMusic"
+      @music="music?.expand()"
       @logout="handleLogout"
     />
 
@@ -22,13 +24,15 @@
 
     <AppFooter />
     <RocketBackToTop />
+    <MusicWidget v-if="showMusic" ref="music" />
     <ShortcutHelp :open="shortcutHelpOpen" @close="shortcutHelpOpen = false" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import MusicWidget from '@/components/sidebar/MusicWidget.vue'
 import AppNavbar from '@/components/common/AppNavbar.vue'
 import AppFooter from '@/components/common/AppFooter.vue'
 import AnimatedBackground from '@/components/common/AnimatedBackground.vue'
@@ -36,7 +40,7 @@ import RocketBackToTop from '@/components/common/RocketBackToTop.vue'
 import ShortcutHelp from '@/components/common/ShortcutHelp.vue'
 import { useSiteStore } from '@/stores/site'
 import { useAuthStore } from '@/stores/auth'
-import { http } from '@/api/http'
+import { trackPage } from '@/api/analytics'
 
 // 与 router 的 View Transition 守卫保持一致：支持时不用 page-fade，否则两套动画会叠加
 const supportsViewTransition =
@@ -45,27 +49,19 @@ const supportsViewTransition =
 const siteStore = useSiteStore()
 const authStore = useAuthStore()
 const router = useRouter()
+const showMusic = computed(() => !['admin', 'create-post', 'edit-post', 'login'].includes(String(router.currentRoute.value.name)))
+const music = ref<InstanceType<typeof MusicWidget>>()
 const shortcutHelpOpen = ref(false)
+const navbar = ref<InstanceType<typeof AppNavbar>>()
+let stopTracking: (() => void) | undefined
 
 function handleLogout() {
   authStore.logout()
 }
 
-// 访问统计：路由切换后静默上报
-function trackPage(path: string) {
-  // 忽略管理后台页面（不统计自己人的操作）
-  if (path.startsWith('/admin') || path.startsWith('/login') || path.startsWith('/register')) return
-  // navigator.sendBeacon 静默发送，不阻塞、不等待
-  const payload = JSON.stringify({ path, referrer: document.referrer || '' })
-  try {
-    navigator.sendBeacon('/api/v1/track', new Blob([payload], { type: 'application/json' }))
-  } catch {
-    // fallback：sendBeacon 不可用时用 fetch fire-and-forget
-    http.post('/track', { path, referrer: document.referrer || '' }).catch(() => {})
-  }
-}
 
 function onKeydown(e: KeyboardEvent) {
+  if (e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return
   // 忽略输入框内的按键
   const tag = (e.target as HTMLElement)?.tagName
   const typing = tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement)?.isContentEditable
@@ -77,6 +73,11 @@ function onKeydown(e: KeyboardEvent) {
     return
   }
 
+  if (!shortcutHelpOpen.value && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+    e.preventDefault()
+    navbar.value?.focusSearch()
+    return
+  }
   if (typing) return
 
   // ? 打开快捷键帮助（Shift+/）
@@ -86,17 +87,10 @@ function onKeydown(e: KeyboardEvent) {
     return
   }
 
-  // / 聚焦搜索
+  if (shortcutHelpOpen.value) return
   if (e.key === '/' && !e.ctrlKey && !e.metaKey) {
     e.preventDefault()
-    const searchInput = document.querySelector<HTMLInputElement>('.navbar__search-input')
-    if (searchInput) {
-      searchInput.focus()
-    } else {
-      // 移动端：打开汉堡菜单后聚焦
-      const mobileInput = document.querySelector<HTMLInputElement>('.navbar__mobile-search input')
-      mobileInput?.focus()
-    }
+    navbar.value?.focusSearch()
   }
   // g 回首页
   if (e.key === 'g' && !e.ctrlKey && !e.metaKey) {
@@ -110,12 +104,13 @@ onMounted(() => {
   // 首次加载上报
   trackPage(router.currentRoute.value.path)
   // 路由切换上报
-  router.afterEach((to) => {
-    trackPage(to.path)
+  stopTracking = router.afterEach((to, from, failure) => {
+    if (!failure && to.path !== from.path) trackPage(to.path)
   })
 })
 
 onUnmounted(() => {
+  stopTracking?.()
   document.removeEventListener('keydown', onKeydown)
 })
 </script>

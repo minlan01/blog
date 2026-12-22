@@ -1,10 +1,10 @@
 <template>
-  <header class="navbar" :class="{ 'navbar--scrolled': scrolled }">
+  <header class="navbar" @keydown.esc="closeMenu" :class="{ 'navbar--scrolled': scrolled }">
     <div class="container navbar__inner">
-      <a class="navbar__brand" href="/" @click.prevent="goHome">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-        赤夜冥岚的编程小屋
-      </a>
+      <RouterLink class="navbar__brand" to="/" @click="mobileOpen = false">
+        <svg width="29" height="29" viewBox="0 0 40 40" aria-hidden="true"><circle cx="25" cy="13" r="10" fill="#ed582b"/><path d="M1 34 14 12l8 13 5-7 12 16z" fill="currentColor"/><path stroke="var(--color-bg-deep)" stroke-width="2" d="m9 31 5-9 5 9m2 0 6-7 5 7" fill="none"/></svg>
+        <span>赤夜冥岚的编程小屋</span>
+      </RouterLink>
 
       <!-- Desktop nav -->
       <nav class="navbar__nav">
@@ -18,6 +18,10 @@
       </nav>
 
       <div class="navbar__actions">
+        <button v-if="showMusic" class="navbar__music" aria-label="打开音乐播放器" title="音乐" @click="emit('music')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        </button>
+        <CommandPalette :is-admin="isAdmin" />
         <button class="navbar__theme-btn" @click="toggleTheme" :title="mode === 'dark' ? '暗色模式 → 亮色模式' : mode === 'light' ? '亮色模式 → 自动模式' : '自动模式 → 暗色模式'">
           <!-- Dark mode: moon -->
           <svg v-if="mode === 'dark'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
@@ -28,7 +32,8 @@
         </button>
 
         <!-- Always-visible search with autocomplete -->
-        <NavSearch />
+        <NavSearch ref="search" />
+        <button class="navbar__find" type="button" aria-label="搜索文章" @click="focusSearch"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m16 16 5 5"/></svg></button>
 
         <RouterLink v-if="!isLoggedIn" to="/login" class="navbar__login-btn">登录</RouterLink>
         <div v-else class="navbar__user-menu">
@@ -46,7 +51,7 @@
           <RouterLink v-if="isAdmin" to="/admin" class="navbar__admin-btn">管理</RouterLink>
           <button class="navbar__logout-btn" @click="handleLogout">退出</button>
         </div>
-        <button class="navbar__hamburger" :class="{ 'navbar__hamburger--active': mobileOpen }" @click="mobileOpen = !mobileOpen" aria-label="菜单">
+        <button ref="menuBtn" :aria-expanded="mobileOpen" aria-controls="mobile-menu" class="navbar__hamburger" :class="{ 'navbar__hamburger--active': mobileOpen }" @click="mobileOpen = !mobileOpen" aria-label="菜单">
           <span></span><span></span><span></span>
         </button>
       </div>
@@ -54,14 +59,15 @@
 
     <!-- Mobile menu -->
     <Transition name="mobile-menu">
-      <div v-if="mobileOpen" class="navbar__mobile-menu">
+      <div v-if="mobileOpen" id="mobile-menu" class="navbar__mobile-menu">
         <div class="navbar__mobile-search">
           <svg class="navbar__mobile-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input
-            v-model="searchQuery"
-            placeholder="搜索文章..."
+            ref="mobileInput" v-model="searchQuery"
+            maxlength="100"
+            placeholder="搜索文章…"
             aria-label="搜索文章"
-            @keydown.enter="doSearch"
+            @keydown.enter="!$event.isComposing && doSearch()"
           />
         </div>
         <RouterLink to="/" class="navbar__mobile-link" @click="mobileOpen = false">首页</RouterLink>
@@ -73,6 +79,7 @@
         <RouterLink to="/about" class="navbar__mobile-link" @click="mobileOpen = false">关于</RouterLink>
 
         <div class="navbar__mobile-divider"></div>
+        <button v-if="showMusic" class="navbar__mobile-link" type="button" @click="mobileOpen = false; emit('music')">打开音乐播放器</button>
         <button class="navbar__mobile-link" @click="toggleTheme">
           {{ mode === 'dark' ? '暗色模式' : mode === 'light' ? '亮色模式' : '自动模式' }} — 点击切换
         </button>
@@ -86,13 +93,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { useSiteStore } from '@/stores/site'
+import CommandPalette from './CommandPalette.vue'
 import { useTheme } from '@/composables/useTheme'
 import NavSearch from './NavSearch.vue'
 
 const props = defineProps<{
+  showMusic?: boolean
   isLoggedIn?: boolean
   username?: string
   isAdmin?: boolean
@@ -101,14 +109,17 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'logout'): void
+  (e: 'music'): void
 }>()
 
-const siteStore = useSiteStore()
+const search = ref<InstanceType<typeof NavSearch>>()
+const mobileInput = ref<HTMLInputElement>()
+const menuBtn = ref<HTMLButtonElement>()
 const router = useRouter()
 
 // User avatar: no fallback to site owner avatar — use first-letter placeholder instead
 const userAvatar = computed(() => props.avatar || '')
-const { theme, mode, toggle } = useTheme()
+const { mode, toggle } = useTheme()
 
 const scrolled = ref(false)
 const mobileOpen = ref(false)
@@ -148,10 +159,22 @@ function handleLogout() {
   emit('logout')
 }
 
-function goHome() {
+function closeMenu() {
+  if (!mobileOpen.value) return
   mobileOpen.value = false
-  router.push('/')
+  menuBtn.value?.focus()
 }
+async function focusSearch() {
+  if (!menuBtn.value?.offsetWidth) {
+    search.value?.focus()
+    return
+  }
+  mobileOpen.value = true
+  await nextTick()
+  mobileInput.value?.focus()
+  mobileInput.value?.select()
+}
+defineExpose({ focusSearch })
 
 onMounted(() => {
   window.addEventListener('scroll', handleScroll, { passive: true })
@@ -176,7 +199,7 @@ function handleOutsideClick(e: MouseEvent) {
   top: 0;
   z-index: 50;
   height: var(--header-height);
-  background: var(--glass-bg);
+  background: var(--color-bg-deep);
   backdrop-filter: var(--glass-blur) saturate(1.6);
   -webkit-backdrop-filter: var(--glass-blur) saturate(1.6);
   border-bottom: 1px solid var(--glass-border);
@@ -207,7 +230,7 @@ function handleOutsideClick(e: MouseEvent) {
   font-size: 1.05rem;
   font-weight: 700;
   letter-spacing: 0.02em;
-  color: var(--color-accent);
+  color: var(--color-text-heading);
   transition: opacity var(--duration-fast) ease;
   text-decoration: none;
   flex-shrink: 0;
@@ -227,7 +250,7 @@ function handleOutsideClick(e: MouseEvent) {
 .navbar__nav {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 3px;
   flex: 1 1 auto;
   justify-content: center;
   min-width: 0;
@@ -237,7 +260,7 @@ function handleOutsideClick(e: MouseEvent) {
   font-size: 0.92rem;
   font-weight: 500;
   color: var(--color-text-soft);
-  padding: 8px 20px;
+  padding: 8px 13px;
   border-radius: var(--radius-sm);
   position: relative;
   transition: all var(--duration-fast) ease;
@@ -246,7 +269,7 @@ function handleOutsideClick(e: MouseEvent) {
 }
 
 .navbar__link:hover,
-.navbar__link.router-link-active {
+.navbar__link.router-link-exact-active {
   color: var(--color-text-heading);
   background: var(--color-surface-hover);
 }
@@ -255,50 +278,13 @@ function handleOutsideClick(e: MouseEvent) {
   color: var(--color-accent);
 }
 
-/* Search */
-.navbar__search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 18px;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-full);
-  background: var(--color-surface);
-  transition: border-color var(--duration-fast) ease;
-  flex: 1 1 220px;
-  min-width: 140px;
-  max-width: 380px;
-}
-
-.navbar__search:focus-within {
-  border-color: var(--color-accent);
-}
-
-.navbar__search-icon {
-  color: var(--color-text-muted);
-  flex-shrink: 0;
-}
-
-.navbar__search-input {
-  width: 100%;
-  min-width: 0;
-  border: none;
-  background: transparent;
-  color: var(--color-text);
-  font-size: 0.85rem;
-  font-family: inherit;
-  outline: none;
-}
-
-.navbar__search-input::placeholder {
-  color: var(--color-text-muted);
-}
-
-/* Actions */
+.navbar__find { display: none; }
+.navbar__music { display: grid; place-items: center; width: 44px; height: 44px; color: var(--color-text); flex-shrink: 0; }
+.navbar__music:hover { color: var(--color-accent); }
 .navbar__actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 7px;
   flex: 1 1 360px;
   justify-content: flex-end;
   min-width: 0;
@@ -326,7 +312,7 @@ function handleOutsideClick(e: MouseEvent) {
 .navbar__login-btn {
   font-size: 0.85rem;
   font-weight: 500;
-  padding: 8px 24px;
+  padding: 8px 16px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-full);
   color: var(--color-text-soft);
@@ -421,8 +407,10 @@ function handleOutsideClick(e: MouseEvent) {
   display: none;
   flex-direction: column;
   gap: 5px;
-  width: 24px;
-  padding: 2px 0;
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+  padding: 0 11px;
 }
 
 .navbar__hamburger span {
@@ -452,7 +440,9 @@ function handleOutsideClick(e: MouseEvent) {
   display: none;
   flex-direction: column;
   padding: var(--space-md);
-  background: var(--glass-bg-strong);
+  background: var(--color-bg-deep);
+  max-height: calc(100vh - var(--header-height));
+  overflow: auto;
   backdrop-filter: var(--glass-toolbar-blur) saturate(var(--glass-toolbar-saturate));
   -webkit-backdrop-filter: var(--glass-toolbar-blur) saturate(var(--glass-toolbar-saturate));
   border-bottom: 1px solid var(--color-border);
@@ -537,43 +527,24 @@ function handleOutsideClick(e: MouseEvent) {
    ======================================== */
 
 /* Tablet — compact but still visible nav */
-@media (max-width: 1100px) {
-  .navbar__brand {
-    max-width: 190px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .navbar__nav {
-    gap: 4px;
-  }
-
-  .navbar__link {
-    padding: 6px 12px;
-    font-size: 0.85rem;
-  }
-
-  .navbar__search {
-    padding: 5px 12px;
-    flex-basis: 150px;
-    max-width: 190px;
-  }
+@media (max-width: 1160px) {
+  .navbar__link { padding: 8px; font-size: .86rem; }
+  .navbar__actions { gap: 4px; }
+  .navbar__nav { gap: 0; }
 }
-
 @media (max-width: 980px) {
-  .navbar__brand {
-    max-width: 150px;
-  }
-
-  /* 平板即折叠为汉堡菜单，避免 769-980px 区间无搜索入口 */
-  .navbar__nav { display: none; }
-  .navbar__user-menu { display: none; }
-  .navbar__search { display: none; }
-  .navbar__hamburger { display: flex; }
-  .navbar__mobile-menu { display: flex; }
-
-  .navbar__actions {
-    flex: 0 0 auto;
-  }
+  .navbar__music, .navbar__nav, .navbar__user-menu, .navbar__login-btn { display: none; }
+  .navbar__hamburger, .navbar__mobile-menu { display: flex; }
+  .navbar__inner { gap: 0; }
+  .navbar__actions { flex: none; gap: 0; }
+  .navbar__brand { font-size: .9rem; gap: 5px; }
+  .navbar__find, .navbar__theme-btn { color: var(--color-text); display: grid; place-items: center; width: 44px; height: 44px; background: none; border: none; }
+  .navbar__hamburger span { background: var(--color-text); }
+  .navbar__mobile-search input { min-width: 0; font-size: 16px; }
+  .navbar__mobile-link { min-height: 44px; }
+}
+@media (max-width: 373px) {
+  .navbar__brand svg { display: none; }
+  .navbar__theme-btn { display: none; }
 }
 </style>

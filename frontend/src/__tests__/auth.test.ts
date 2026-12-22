@@ -1,5 +1,7 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import axios, { AxiosError } from 'axios'
 import { setActivePinia, createPinia } from 'pinia'
+import { http } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 
 // Mock the API module
@@ -19,7 +21,12 @@ describe('Auth Store', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     localStorage.clear()
+    sessionStorage.clear()
     vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   it('starts with no user', () => {
@@ -28,7 +35,7 @@ describe('Auth Store', () => {
     expect(store.user).toBeNull()
   })
 
-  it('login stores token and fetches profile', async () => {
+  it('login stores only the access token in sessionStorage and fetches the profile', async () => {
     const mockLogin = vi.mocked(apiLogin)
     const mockProfile = vi.mocked(getProfile)
 
@@ -51,12 +58,46 @@ describe('Auth Store', () => {
     await store.login('testuser', 'password')
 
     expect(store.isLoggedIn).toBe(true)
+    expect(store.token).toBe('test-token')
+    expect(mockProfile).toHaveBeenCalledOnce()
     expect(store.username).toBe('testuser')
-    expect(localStorage.getItem('token')).toBe('test-token')
-    expect(localStorage.getItem('refresh_token')).toBe('test-refresh')
+    expect(sessionStorage.getItem('token')).toBe('test-token')
+    expect(localStorage.getItem('token')).toBeNull()
+    expect(localStorage.getItem('refresh_token')).toBeNull()
+    expect(sessionStorage.getItem('refresh_token')).toBeNull()
   })
 
-  it('logout clears state and storage', async () => {
+  it('refreshes with cookies after a 401 and retries with the new access token', async () => {
+    sessionStorage.setItem('token', 'expired')
+    const refresh = vi.spyOn(axios, 'post').mockResolvedValue({
+      data: { access_token: 'renewed', refresh_token: 'unused' },
+    })
+    const headers: unknown[] = []
+    await http.get('/protected', {
+      adapter: async (config) => {
+        headers.push(config.headers.Authorization)
+        const response = { config, headers: {}, data: {}, status: 200, statusText: 'OK' }
+        if (headers.length === 1) {
+          throw new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', config, undefined, {
+            ...response, status: 401, statusText: 'Unauthorized',
+          })
+        }
+        return response
+      },
+    })
+
+    expect(refresh).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/\/auth\/refresh$/), {}, { withCredentials: true })
+    expect(headers).toEqual(['Bearer expired', 'Bearer renewed'])
+    expect(sessionStorage.getItem('token')).toBe('renewed')
+    expect(localStorage.getItem('token')).toBeNull()
+    expect(localStorage.getItem('refresh_token')).toBeNull()
+    expect(sessionStorage.getItem('refresh_token')).toBeNull()
+  })
+
+  it.each(['succeeds', 'fails'])('logout clears state and storage when the request %s', async (result) => {
+    const logout = vi.spyOn(http, 'post')
+    if (result === 'fails') logout.mockRejectedValue(new Error('offline'))
+    else logout.mockResolvedValue({})
     const mockLogin = vi.mocked(apiLogin)
     const mockProfile = vi.mocked(getProfile)
 
@@ -77,10 +118,19 @@ describe('Auth Store', () => {
 
     const store = useAuthStore()
     await store.login('test', 'pass')
-    store.logout()
+    localStorage.setItem('user', 'test')
+    expect(store.username).toBe('test')
+    expect(sessionStorage.getItem('token')).toBe('token')
 
+    await store.logout()
+
+    expect(logout).toHaveBeenCalledExactlyOnceWith('/auth/logout', {}, { withCredentials: true })
     expect(store.isLoggedIn).toBe(false)
+    expect(store.token).toBeNull()
     expect(store.user).toBeNull()
+    expect(sessionStorage.getItem('token')).toBeNull()
+    expect(sessionStorage.getItem('refresh_token')).toBeNull()
+    expect(localStorage.getItem('user')).toBeNull()
     expect(localStorage.getItem('token')).toBeNull()
     expect(localStorage.getItem('refresh_token')).toBeNull()
   })

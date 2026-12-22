@@ -48,24 +48,6 @@
         </a>
       </div>
 
-      <!-- Stats bar -->
-      <div class="footer__stats">
-        <span class="footer__stat">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-          文章 {{ siteStore.postCount }}
-        </span>
-        <span class="footer__stat-dot"></span>
-        <span class="footer__stat">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
-          标签 {{ siteStore.tagCount }}
-        </span>
-        <span class="footer__stat-dot"></span>
-        <span class="footer__stat">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-          分类 {{ siteStore.categoryCount }}
-        </span>
-      </div>
-
       <!-- 备案信息（公安备案 + ICP 备案） -->
       <div class="footer__icp">
         <a href="https://beian.mps.gov.cn/#/query/webSearch?code=53010202002420" target="_blank" rel="noreferrer" class="footer__icp-link footer__police-link">
@@ -184,34 +166,6 @@ const year = new Date().getFullYear()
 
 .footer__link:hover {
   opacity: 0.75;
-}
-
-/* Stats bar */
-.footer__stats {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 0.72rem;
-  color: var(--color-text-muted);
-}
-
-.footer__stat {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-family: var(--font-mono);
-}
-
-.footer__stat svg {
-  opacity: 0.4;
-}
-
-.footer__stat-dot {
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: var(--color-text-muted);
-  opacity: 0.3;
 }
 
 /* Project credit */

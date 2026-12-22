@@ -11,7 +11,7 @@
       @ended="playNext"
       @timeupdate="onTimeUpdate"
       @loadedmetadata="onLoadedMeta"
-      @canplay="onCanPlay"
+      @error="onPlaybackError"
       @waiting="switching = true"
       @playing="onAudioPlaying"
       @pause="playing = false"
@@ -19,7 +19,7 @@
 
     <!-- 折叠态：上一首 / 播放暂停 / 下一首 / 展开（可拖动到任意位置，双击回位） -->
     <div
-      v-if="!expanded"
+      v-if="!expanded && (playing || switching)"
       ref="fabGroupEl"
       class="music-widget__fab-group"
       draggable="false"
@@ -54,7 +54,7 @@
 
     <!-- 展开态：遮罩 + 面板（v-show 保持 DOM 存在） -->
     <div v-show="expanded" class="music-widget__backdrop" @click="collapse"></div>
-    <div v-show="expanded" class="music-widget__panel">
+    <div v-show="expanded" class="music-widget__panel" role="dialog" aria-label="音乐播放器" @keydown.esc.stop="collapse">
       <div class="music-widget__header">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
         <span>音乐</span>
@@ -62,7 +62,7 @@
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
           <span>回位</span>
         </button>
-        <button class="music-widget__close" @click="collapse" title="收起">
+        <button ref="closeButton" class="music-widget__close" @click="collapse" title="收起" aria-label="收起播放器">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
       </div>
@@ -71,6 +71,7 @@
       <div v-else-if="tracks.length === 0" class="music-widget__empty">暂无音乐</div>
 
       <div v-else class="music-widget__body">
+        <p v-if="playbackError" role="alert">这首歌暂时无法播放，请重试或切换歌曲。</p>
         <div class="music-widget__now-playing">
           <div class="music-widget__track-name" :title="currentTrack?.filename">
             {{ currentTrack?.filename || '未选择' }}
@@ -101,16 +102,16 @@
         </div>
 
         <div v-if="tracks.length > 1" class="music-widget__playlist">
-          <div
+          <button type="button"
             v-for="(track, i) in tracks"
             :key="track.id"
             class="music-widget__track"
             :class="{ active: i === currentIndex }"
-            @click="selectTrack(i)"
+            @click="playTrack(i)"
           >
             <span class="music-widget__track-num">{{ i + 1 }}</span>
             <span class="music-widget__track-title" :title="track.filename">{{ track.filename }}</span>
-          </div>
+          </button>
         </div>
       </div>
     </div>
@@ -122,14 +123,16 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getMusicTracks, type MusicTrack } from '@/api/admin'
 
 const tracks = ref<MusicTrack[]>([])
-const loading = ref(true)
+const loading = ref(false)
 const expanded = ref(false)
+const closeButton = ref<HTMLButtonElement>()
+let opener: HTMLElement | null = null
 const currentIndex = ref(0)
 const playing = ref(false)
 const switching = ref(false)
 const currentTime = ref(0)
 const duration = ref(0)
-const wantPlay = ref(false) // 标记是否应该自动播放
+const playbackError = ref(false)
 const audioEl = ref<HTMLAudioElement | null>(null)
 
 const currentTrack = computed(() => tracks.value[currentIndex.value] || null)
@@ -262,6 +265,7 @@ function onGroupClickCapture(e: MouseEvent) {
 }
 
 function onViewportResize() {
+  if (!fabGroupEl.value) return
   applyClamp()
   savePos()
 }
@@ -277,71 +281,64 @@ async function loadTracks() {
 }
 
 function expand() {
+  opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  if (!tracks.value.length && !loading.value) loadTracks()
   expanded.value = true
+  nextTick(() => closeButton.value?.focus())
 }
+defineExpose({ expand })
 
 function collapse() {
   expanded.value = false
-  // 收起时不停音乐
+  nextTick(() => (opener?.isConnected ? opener : document.querySelector<HTMLElement>('.navbar__hamburger'))?.focus())
+}
+
+function onPlaybackError() {
+  playing.value = false
+  switching.value = false
+  playbackError.value = true
+}
+
+function onAudioPlaying() {
+  switching.value = false
+  playing.value = true
+  playbackError.value = false
 }
 
 function togglePlay() {
   if (!audioEl.value) return
-  if (playing.value) {
-    audioEl.value.pause()
-    playing.value = false
-  } else {
-    wantPlay.value = true
-    audioEl.value.play().catch(() => {})
-  }
+  if (playing.value) audioEl.value.pause()
+  else playTrack(currentIndex.value)
 }
 
-function selectTrack(i: number) {
-  if (i === currentIndex.value) return
-  // 切歌前先暂停当前播放，避免并发加载
-  if (audioEl.value) {
-    audioEl.value.pause()
-  }
+// preload=metadata 不保证 canplay。等 Vue 更新 src 后直接响应用户的播放动作。
+async function playTrack(i: number) {
+  const audio = audioEl.value
+  if (!audio || !tracks.value[i]) return
+  playbackError.value = false
   switching.value = true
-  playing.value = false
-  wantPlay.value = true // 用户点了歌就自动播
-  currentIndex.value = i
+  if (i !== currentIndex.value) {
+    audio.pause()
+    currentIndex.value = i
+    currentTime.value = duration.value = 0
+    await nextTick()
+  } else if (audio.error) {
+    audio.load()
+  }
+  if (currentIndex.value !== i || audioEl.value !== audio) return
+  try {
+    await audio.play()
+  } catch {
+    if (currentIndex.value === i) onPlaybackError()
+  }
 }
 
 function playNext() {
-  if (tracks.value.length <= 1) return
-  if (audioEl.value) audioEl.value.pause()
-  switching.value = true
-  playing.value = false
-  wantPlay.value = true
-  currentIndex.value = (currentIndex.value + 1) % tracks.value.length
+  if (tracks.value.length > 1) playTrack((currentIndex.value + 1) % tracks.value.length)
 }
 
 function playPrev() {
-  if (tracks.value.length <= 1) return
-  if (audioEl.value) audioEl.value.pause()
-  switching.value = true
-  playing.value = false
-  wantPlay.value = true
-  currentIndex.value = (currentIndex.value - 1 + tracks.value.length) % tracks.value.length
-}
-
-// audio src 变化后，canplay 事件触发时自动播放
-function onAudioPlaying() {
-  switching.value = false
-  playing.value = true
-}
-
-function onCanPlay() {
-  switching.value = false
-  if (wantPlay.value && audioEl.value) {
-    audioEl.value.play().then(() => {
-      playing.value = true
-    }).catch(() => {
-      playing.value = false
-    })
-    wantPlay.value = false
-  }
+  if (tracks.value.length > 1) playTrack((currentIndex.value + tracks.value.length - 1) % tracks.value.length)
 }
 
 function onTimeUpdate() {
@@ -366,17 +363,12 @@ function formatTime(s: number): string {
   return `${m}:${String(sec).padStart(2, '0')}`
 }
 
-// 监听 expanded 变化，收起时不停音乐；重新出现时把位置夹回视口内
-watch(expanded, async (val) => {
-  if (val) return
-  await nextTick()
-  applyClamp()
-})
+// 浮动控件只在播放中挂载；停止时由导航栏打开。
+watch(fabGroupEl, el => {
+  if (el) restorePos()
+}, { flush: 'post' })
 
-onMounted(async () => {
-  loadTracks()
-  await nextTick()
-  restorePos()
+onMounted(() => {
   window.addEventListener('resize', onViewportResize)
 })
 
@@ -616,6 +608,10 @@ onBeforeUnmount(() => {
 }
 
 .music-widget__close {
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
   margin-left: auto;
   background: none;
   border: none;
@@ -733,6 +729,9 @@ onBeforeUnmount(() => {
 }
 
 .music-widget__track {
+  width: 100%;
+  text-align: left;
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -804,7 +803,7 @@ onBeforeUnmount(() => {
   /* nothing needed, v-show handles display */
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1480px) {
   .music-widget {
     left: 12px;
     bottom: 12px;
@@ -850,6 +849,9 @@ onBeforeUnmount(() => {
     transform: scale(0.94);
   }
 
+}
+
+@media (max-width: 768px) {
   .music-widget__panel {
     width: calc(100vw - 32px);
     max-height: 70vh;

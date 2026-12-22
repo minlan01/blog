@@ -1,6 +1,3 @@
-import { watch } from 'vue'
-import { useRoute } from 'vue-router'
-
 interface SeoParams {
   title?: string
   description?: string
@@ -10,8 +7,8 @@ interface SeoParams {
 }
 
 const SITE_NAME = '赤夜冥岚的编程小屋'
-const DEFAULT_DESCRIPTION = '赤夜冥岚的编程小屋 — 基于代码与文字构建的个人技术空间'
-const DEFAULT_IMAGE = '/og-image.png'
+const DEFAULT_DESCRIPTION = '赤夜冥岚的编程小屋 — AI Agent 全栈开发工程师的个人博客，记录智能体开发、前后端工程与技术复盘。'
+const DEFAULT_IMAGE = '/images/about-avatar.png'
 
 function setMeta(attr: string, key: string, content: string) {
   let el = document.querySelector(`meta[${attr}="${key}"]`)
@@ -24,13 +21,20 @@ function setMeta(attr: string, key: string, content: string) {
 }
 
 export function useSeo(params: SeoParams = {}) {
-  const route = useRoute()
   const baseUrl = window.location.origin
 
   const title = params.title ? `${params.title} — ${SITE_NAME}` : SITE_NAME
   const description = params.description || DEFAULT_DESCRIPTION
-  const image = params.image || DEFAULT_IMAGE
-  const url = params.url || `${baseUrl}${route.path}`
+  let image = baseUrl + DEFAULT_IMAGE
+  if (params.image) {
+    try {
+      const cover = new URL(params.image, baseUrl)
+      if (cover.protocol === 'https:' || cover.protocol === 'http:') image = cover.href
+    } catch {
+      // 编辑时填错封面地址不应中断正文和上下篇加载。
+    }
+  }
+  const url = params.url || `${baseUrl}${window.location.pathname}`
   const type = params.type || 'website'
 
   document.title = title
@@ -48,39 +52,4 @@ export function useSeo(params: SeoParams = {}) {
   setMeta('name', 'twitter:title', title)
   setMeta('name', 'twitter:description', description)
   setMeta('name', 'twitter:image', image)
-}
-
-export function usePageSeo() {
-  const route = useRoute()
-
-  watch(
-    () => route.path,
-    () => {
-      const meta = route.meta as Record<string, any>
-      useSeo({
-        title: meta.title as string | undefined,
-      })
-    },
-    { immediate: true }
-  )
-}
-
-export function usePostSeo() {
-  const route = useRoute()
-
-  watch(
-    () => route.params.slug,
-    () => {
-      const meta = route.meta as Record<string, any>
-      if (meta.postTitle) {
-        useSeo({
-          title: meta.postTitle as string,
-          description: meta.postDescription as string | undefined,
-          image: meta.postImage as string | undefined,
-          type: 'article',
-        })
-      }
-    },
-    { immediate: true }
-  )
 }
