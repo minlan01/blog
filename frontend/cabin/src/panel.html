@@ -13,4 +13,8 @@
 <section id="news" hidden><button id="recent" data-do="recent"></button></section>
 <footer><button id="keys" data-do="hints">显示物件名称</button><button id="sound" data-do="music">小屋电台</button><button id="stop" data-do="pause">暂停动态</button><span id="status" role="status"></span></footer></main>
 <dialog id="paper" aria-labelledby="head"><div class="pad"><div class="title"><h2 id="head"></h2><button id="quit" aria-label="关闭，回到小屋">×</button></div><div id="page"></div></div></dialog>
+<dialog id="sheet" data-kind="" aria-labelledby="pg-head"><div class="pg-progress" aria-hidden="true"><i></i></div>
+<div class="pg-bar"><span class="pg-crumb" id="pg-crumb">阅读角</span><h2 id="pg-head">文章</h2><span class="pg-spacer"></span><span class="pg-tools" id="pg-tools"></span><button id="pg-close" class="pg-close" aria-label="合上纸页，回到小屋">×</button></div><div class="pg-body" id="pg-body"></div></dialog>
+<dialog id="nook" data-kind="post" aria-label="阅读角里的文章"><div class="pg-progress" aria-hidden="true"><i></i></div>
+<div class="nk-bar"><button id="pg-back" class="pg-back" aria-label="合上纸页，回到小屋">← 回到小屋</button><span class="pg-crumb" id="nk-crumb">阅读角</span><span class="pg-spacer"></span><span class="pg-tools" id="nk-tools"></span></div><div id="nk-body"></div></dialog>
 <script>window.CABIN={api:"/api/v1"};const data=__DATA__, integratedArt=__ART__, parallaxManifest=__PARALLAX__;</script><script>/*logic*/</script></body></html>

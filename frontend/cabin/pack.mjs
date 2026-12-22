@@ -1,10 +1,13 @@
 // Builds the cabin — the site root document — into public/cabin/ (generated, gitignored).
 // Output is a small index.html plus content-hashed scripts and stylesheets, all same-origin,
 // so the page passes the production CSP (script-src 'self': no inline script is left).
-// Everything it reads lives under frontend/cabin, so `npm run cabin` works on a fresh clone.
+// Everything it reads lives under frontend/cabin, so `npm run cabin` works on a fresh clone — except
+// the Markdown renderer, which is bundled from the SPA's own source (src/utils/markdown.ts) through
+// markdown-entry.ts, so an article reads the same inside the cabin as it did in the SPA.
 import fs from "node:fs";
 import { gzipSync } from "node:zlib";
 import { Script } from "node:vm";
+import { build } from "esbuild";
 import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -34,7 +37,7 @@ for (const [scene, spec] of Object.entries(pzManifest)) {
 
 const DATA = fs.readFileSync(path.join(HERE, "data.json"), "utf8");
 JSON.parse(DATA);
-const logic = ["world.js", "almanac.js", "cabin-engine.js", "parallax.js", "effects.js"].map(read).join("\n");
+const logic = ["world.js", "almanac.js", "cabin-engine.js", "parallax.js", "effects.js", "pages.js"].map(read).join("\n");
 new Script(logic);
 
 // Every emitted part carries 8 hex of its sha256 in the name: cached for a year, and new
@@ -46,15 +49,18 @@ const part = (name, ext, body) => {
   parts[file] = body;
   return URL_BASE + file;
 };
+// The Markdown renderer is a module of its own, fetched by pages.js when the first article is opened.
+const mdText = (await build({ entryPoints: [path.join(HERE, "markdown-entry.ts")], bundle: true, minify: true, format: "esm", target: "es2020", write: false, legalComments: "none", charset: "utf8", logLevel: "silent" })).outputFiles[0].text;
+const markdownUrl = part("markdown", "js", mdText);
 const swap = (from, to) => { if (html.split(from).length !== 2) throw Error("placeholder count " + from); html = html.replace(from, () => to); };
 
 let html = read("panel.html");
-swap("<style>/*skin*/\n/*candidate*/</style>", '<link rel="stylesheet" href="' + part("skin", "css", read("skin.css") + "\n" + read("integrated.css")) + '">');
+swap("<style>/*skin*/\n/*candidate*/</style>", '<link rel="stylesheet" href="' + part("skin", "css", read("skin.css") + "\n" + read("integrated.css") + "\n" + read("pages.css")) + '">');
 const script = file => '<script src="' + file + '"></script>';
 const scriptTag = (name, body) => script(part(name, "js", "const " + ({ art: "integratedArt", depth: "parallaxManifest", data: "data" })[name] + "=" + body + ";"));
 swap('<script>window.CABIN={api:"/api/v1"};const data=__DATA__, integratedArt=__ART__, parallaxManifest=__PARALLAX__;</script>',
   scriptTag("art", JSON.stringify(integratedArt)) + scriptTag("depth", JSON.stringify(pzManifest)) + scriptTag("data", DATA.replaceAll("<", String.fromCharCode(92) + "u003c")));
-swap("<script>/*logic*/</script>", script(part("app", "js", 'window.CABIN={api:"/api/v1"};\n' + logic)));
+swap("<script>/*logic*/</script>", script(part("app", "js", "window.CABIN=" + JSON.stringify({ api: "/api/v1", markdown: markdownUrl }) + ";\n" + logic)));
 
 for (const token of ["__ART__", "__DATA__", "__PARALLAX__", "/*skin*/", "/*candidate*/", "/*logic*/"]) if (html.includes(token)) throw Error("unresolved placeholder " + token);
 if (/<script(?![^>]*\ssrc=)/.test(html)) throw Error("inline script");

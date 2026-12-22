@@ -4,6 +4,7 @@ import { nextTick } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import DefaultLayout from '@/layouts/DefaultLayout.vue'
 import { armPageReady, disarmPageReady, waitPageReady } from '@/composables/usePageReady'
+import { isCabinPage } from '@/router/cabinPages'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -156,6 +157,20 @@ const router = createRouter({
     // out-in 动画期间不 smooth，避免视觉冲突
     return { top: 0 }
   },
+})
+
+// 小屋内页（/posts、/posts/<slug>、/about、/link、/message-board）由 public/cabin 的独立文档承担：
+// nginx 与 vite 把这些地址直接交给它，SPA 里指向它们的 router.push / RouterLink 在这里整页交接。
+// 若交接后又落回 SPA（服务器没有把这些地址交给小屋），4 秒内不再重复跳转，仍由原有视图渲染。
+const CABIN_HANDOFF = 'cabin-page-handoff'
+router.beforeEach((to) => {
+  if (!isCabinPage(to.fullPath)) return
+  let last = 0
+  try { last = Number(sessionStorage.getItem(CABIN_HANDOFF) || 0) } catch { /* 存储被禁用时照常交接 */ }
+  if (Date.now() - last < 4000) return
+  try { sessionStorage.setItem(CABIN_HANDOFF, String(Date.now())) } catch { /* 同上 */ }
+  window.location.assign(to.fullPath)
+  return false
 })
 
 // 权限只读当前会话，复用首屏恢复请求；退出或切换用户后不保留路由级角色缓存。

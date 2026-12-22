@@ -15,7 +15,7 @@ document.addEventListener("pointerdown",e=>{ignoreClick=false;touch={id:e.pointe
 function track(e){if(touch&&e.pointerId===touch.id&&Math.hypot(e.clientX-touch.x,e.clientY-touch.y)>7)ignoreClick=true}
 document.addEventListener("pointermove",track,{capture:true,passive:true});
 document.addEventListener("pointerup",e=>{track(e);touch=null},true);document.addEventListener("pointercancel",()=>{ignoreClick=true;touch=null},true);
-document.addEventListener("click",e=>{if(sceneTransition&&!e.target.closest("#stop,#motion-controls")||e.detail&&ignoreClick){e.preventDefault();e.stopImmediatePropagation()}},true);
+document.addEventListener("click",e=>{if(sceneTransition&&!e.target.closest("#stop,#motion-controls,#sheet,#nook")||e.detail&&ignoreClick){e.preventDefault();e.stopImmediatePropagation()}},true);
 view.ondragstart=()=>false;
 function updateStatus(){$("#status").textContent=places[room]+" · "+periods[phase]+" · "+skies[sky];$("#stage").setAttribute("aria-label",places[room]+"固定视角")}
 let fixedView=false;
@@ -162,7 +162,7 @@ function randomArticle(origin="book"){
 }
 function playTone(){if(!playing||!nowPlaying||document.hidden)return;const z=playing.currentTime;const scale=[220,329.63,440,493.88,392,329.63,293.66,246.94,196,293.66,392,440,493.88,440,329.63,293.66];const tone=playing.createOscillator(),gain=playing.createGain();tone.type="sine";tone.frequency.value=scale[beat++%scale.length];gain.gain.setValueAtTime(.0001,z);gain.gain.exponentialRampToValueAtTime(.046,z+.06);gain.gain.exponentialRampToValueAtTime(.0001,z+1.7);tone.connect(gain).connect(playing.destination);tone.start();tone.stop(z+1.8)}
 function radio(){show("小屋电台");paragraph("《窗下》 · 一段在浏览器中演奏的短旋律。" );line(nowPlaying?"停止播放":"播放旋律",async()=>{if(nowPlaying){clearInterval(tuneId);nowPlaying=false;await playing.suspend()}else{playing??=new AudioContext();await playing.resume();nowPlaying=true;playTone();tuneId=setInterval(playTone,595)}$("#sound").textContent=nowPlaying?"电台 · 播放中":"小屋电台";modal.close()});if(room!==2)line("去看看唱片机",()=>go(2))}
-function act(id){cancelPick();if(id.startsWith("pal"))return friend(Number(id.slice(3)));switch(id){
+function act(id){cancelPick();if(pageAct(id))return;if(id.startsWith("pal"))return friend(Number(id.slice(3)));switch(id){
 case "reading":go(0);break;case "outside":go(4);break;case "desk":go(1);break;case "life":go(2);break;case "clock":openClock();break;case "options":lightControls();break;case "pause":toggleMotion();break;case "hints":labels=!labels;targets.classList.toggle("names",labels);$("#keys").textContent=labels?"隐藏物件名称":"显示物件名称";break;
 case "role":roleView();break;case "account":accountView();break;case "music":radio();break;case "play":game();break;case "friends":listPals();break;case "visit":friend(Math.floor(Math.random()*links.length));break;case "search":search();break;
 case "computer":if(who!==2)return;show("管理后台","admin");paragraph("前往正式博客时，需要验证屋主身份。");for(const [name,path] of [["进入管理后台","admin"],["写文章","create-post"],["站点统计","stats"]])link(name,"https://chiyeblog.cn/"+path);break;
@@ -174,22 +174,11 @@ case "mail":show("门边的信箱");paragraph("有话想留给赤夜冥岚？写
 case "photo":show("一扇窗的四个时刻");for(const k of [0,1,2,3]){heading(periods[k]);const pic=el("img",undefined,"photo");pic.alt=periods[k]+"的山谷";pic.src=integratedArt[k===2?"valley":"valley"+k];page.append(pic)}break;case "about":show("赤夜冥岚");paragraph("我是 minlan01，来自云南，做 AI Agent 全栈开发。这里放着我做过的项目、遇到的故障，还有当时的笔记。");link("关于我","https://chiyeblog.cn/about");link("GitHub · minlan01","https://github.com/minlan01");break;
 case "lamp":glowOn=!glowOn;animate(0);$("#status").textContent=glowOn?"灯亮了":"灯熄了";break;}}
 document.addEventListener("click",e=>{const a=e.target.closest("[data-do]");if(a)act(a.dataset.do)});
-document.addEventListener("keydown",e=>{if(e.defaultPrevented||e.repeat||e.isComposing||e.altKey)return;if(sceneTransition){if(e.key==="Escape"){e.preventDefault();setFixedView(true)}return}if(modal.open){if(e.key==="Escape"){e.preventDefault();modal.close();return}if(mode==="search"&&["ArrowDown","ArrowUp"].includes(e.key)){const choices=[...page.querySelectorAll("input,a")];const i=choices.indexOf(document.activeElement);e.preventDefault();choices[(i+choices.length+(e.key==="ArrowDown"?1:-1))%choices.length].focus()}return}if(e.key==="/"||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k")){e.preventDefault();search();return}if(e.metaKey||e.ctrlKey||e.shiftKey)return;if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();const destination=(room+(e.key==="ArrowRight"?1:-1)+places.length)%places.length;go(destination).then(()=>nav[destination].focus({preventScroll:true}))}});
+document.addEventListener("keydown",e=>{if(e.defaultPrevented||e.repeat||e.isComposing||e.altKey)return;if(pageKey(e))return;if(sceneTransition){if(e.key==="Escape"){e.preventDefault();setFixedView(true)}return}if(modal.open){if(e.key==="Escape"){e.preventDefault();modal.close();return}if(mode==="search"&&["ArrowDown","ArrowUp"].includes(e.key)){const choices=[...page.querySelectorAll("input,a")];const i=choices.indexOf(document.activeElement);e.preventDefault();choices[(i+choices.length+(e.key==="ArrowDown"?1:-1))%choices.length].focus()}return}if(e.key==="/"||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k")){e.preventDefault();search();return}if(e.metaKey||e.ctrlKey||e.shiftKey)return;if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();const destination=(room+(e.key==="ArrowRight"?1:-1)+places.length)%places.length;go(destination).then(()=>nav[destination].focus({preventScroll:true}))}});
 
 // Blog integration: the real sign-in state picks the starting identity (visitor / member / owner).
 if(signedIn())who=owner()?2:1;
-// Articles and friend links come from the blog API; the embedded snapshot in data.json is the offline fallback.
+// Articles, friend links and the five pages come from the blog API through pages.js; the embedded
+// snapshot in data.json is the offline fallback.
 function articleRow(p){return [p.category?.name||p.tags?.[0]?.name||"文章",(p.tags||[]).map(t=>t.name).join(" "),"/posts/"+p.slug,String(p.published_at||"").slice(0,10),p.title,String(p.reading_time||"").replace(/\s*min\b/," 分钟")]}
 function refreshContent(){if(sceneTransition)return setTimeout(refreshContent,150);if(!modal.open)drawRoom()}
-async function loadLiveContent(){
- const base=(window.CABIN&&CABIN.api)||"/api/v1",get=p=>fetch(base+p,{headers:{Accept:"application/json"}}).then(r=>{if(!r.ok)throw Error(r.status);return r.json()});
- try{
-  // The API caps per_page at 50: read the first page, then the remaining pages (at most 9 more).
-  const allPosts=async()=>{const one=await get("/posts?page=1&per_page=50"),pages=Math.min(Math.max(0,(one.total_pages||1)-1),9),rest=await Promise.all(Array.from({length:pages},(_,i)=>get("/posts?page="+(i+2)+"&per_page=50")));return [one,...rest].flatMap(p=>Array.isArray(p?.items)?p.items:[])};
-   const [posts,pals]=await Promise.all([allPosts(),get("/friend-links").catch(()=>null)]);
-   if(posts.length)articles=posts.map(articleRow);
-  if(Array.isArray(pals)&&pals.length)links=pals.filter(f=>f.is_active!==false).map(f=>[f.name,f.url,f.description||"",f.category||"朋友"]);
-  refreshContent()
- }catch(err){console.warn("cabin: live content unavailable, using the embedded snapshot",err)}
-}
-loadLiveContent();
