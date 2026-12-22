@@ -1,4 +1,6 @@
-// Builds the standalone cabin page at public/cabin/index.html (generated, gitignored).
+// Builds the cabin — the site root document — into public/cabin/ (generated, gitignored).
+// Output is a small index.html plus content-hashed scripts and stylesheets, all same-origin,
+// so the page passes the production CSP (script-src 'self': no inline script is left).
 // Everything it reads lives under frontend/cabin, so `npm run cabin` works on a fresh clone.
 import fs from "node:fs";
 import { gzipSync } from "node:zlib";
@@ -7,8 +9,8 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url)), SRC = path.join(HERE, "src"), ASSETS = path.join(SRC, "assets");
-const OUT = path.join(HERE, "..", "public", "cabin", "index.html");
-const read = f => fs.readFileSync(path.join(SRC, f), "utf8");
+const OUT_DIR = path.join(HERE, "..", "public", "cabin"), OUT = path.join(OUT_DIR, "index.html"), URL_BASE = "/cabin/";
+const read = f => fs.readFileSync(path.join(SRC, f), "utf8").replace(/\r\n/g, "\n");
 
 // Fixed paintings and mid-transition plates, keyed by file name without extension.
 const files = ["coast.png","reading.png","seat.png","far.png","near.png","a.png","b.png","c.png","hall.png","hallbase.png","panorama.png","valley.webp","ginger.webp","valley0.webp","valley1.webp","valley3.webp"];
@@ -30,21 +32,37 @@ for (const [scene, spec] of Object.entries(pzManifest)) {
   if (!spec.bg || !(spec.sprites || []).length) throw Error("empty parallax scene " + scene);
 }
 
-let html = read("panel.html");
-const put = (token, value) => { if (html.split(token).length !== 2) throw Error("placeholder count " + token); html = html.replace(token, () => value); };
-put("/*skin*/", read("skin.css"));
-put("/*candidate*/", read("integrated.css"));
 const DATA = fs.readFileSync(path.join(HERE, "data.json"), "utf8");
 JSON.parse(DATA);
-put("__ART__", JSON.stringify(integratedArt));
-put("__PARALLAX__", JSON.stringify(pzManifest));
-put("__DATA__", DATA.replaceAll("<", String.fromCharCode(92) + "u003c"));
-const logic = ["world.js", "almanac.js", "cabin-engine.js", "parallax.js", "effects.js"].map(read).join(String.fromCharCode(10));
+const logic = ["world.js", "almanac.js", "cabin-engine.js", "parallax.js", "effects.js"].map(read).join("\n");
 new Script(logic);
-put("/*logic*/", logic);
+
+// Every emitted part carries 8 hex of its sha256 in the name: cached for a year, and new
+// content always gets a new URL. Scripts stay classic and load in document order, so the
+// top-level consts they declare are shared through the global lexical scope.
+const parts = {};
+const part = (name, ext, body) => {
+  const file = name + "." + crypto.createHash("sha256").update(body).digest("hex").slice(0, 8) + "." + ext;
+  parts[file] = body;
+  return URL_BASE + file;
+};
+const swap = (from, to) => { if (html.split(from).length !== 2) throw Error("placeholder count " + from); html = html.replace(from, () => to); };
+
+let html = read("panel.html");
+swap("<style>/*skin*/\n/*candidate*/</style>", '<link rel="stylesheet" href="' + part("skin", "css", read("skin.css") + "\n" + read("integrated.css")) + '">');
+const script = file => '<script src="' + file + '"></script>';
+const scriptTag = (name, body) => script(part(name, "js", "const " + ({ art: "integratedArt", depth: "parallaxManifest", data: "data" })[name] + "=" + body + ";"));
+swap('<script>window.CABIN={api:"/api/v1"};const data=__DATA__, integratedArt=__ART__, parallaxManifest=__PARALLAX__;</script>',
+  scriptTag("art", JSON.stringify(integratedArt)) + scriptTag("depth", JSON.stringify(pzManifest)) + scriptTag("data", DATA.replaceAll("<", String.fromCharCode(92) + "u003c")));
+swap("<script>/*logic*/</script>", script(part("app", "js", 'window.CABIN={api:"/api/v1"};\n' + logic)));
+
 for (const token of ["__ART__", "__DATA__", "__PARALLAX__", "/*skin*/", "/*candidate*/", "/*logic*/"]) if (html.includes(token)) throw Error("unresolved placeholder " + token);
-if (/<script[^>]+src=|<link[^>]+href=["']https?:/.test(html)) throw Error("external dependency");
-fs.mkdirSync(path.dirname(OUT), { recursive: true });
+if (/<script(?![^>]*\ssrc=)/.test(html)) throw Error("inline script");
+if (/(?:src|href)=["'](?:https?:)?\/\//.test(html)) throw Error("external dependency");
+
+fs.mkdirSync(OUT_DIR, { recursive: true });
+for (const f of fs.readdirSync(OUT_DIR)) if (f === "index.html" || /^[a-z]+\.[0-9a-f]{8}\.(js|css)$/.test(f)) fs.unlinkSync(path.join(OUT_DIR, f));
 fs.writeFileSync(OUT, html);
-const hash = crypto.createHash("sha256").update(html).digest("hex");
-console.log(JSON.stringify({ out: path.relative(process.cwd(), OUT), bytes: Buffer.byteLength(html), gzip: gzipSync(html).length, sha256: hash, assets: Object.keys(integratedArt).length }));
+for (const [f, body] of Object.entries(parts)) fs.writeFileSync(path.join(OUT_DIR, f), body);
+const size = s => ({ bytes: Buffer.byteLength(s), gzip: gzipSync(s).length });
+console.log(JSON.stringify({ out: path.relative(process.cwd(), OUT), sha256: crypto.createHash("sha256").update(html).digest("hex"), html: size(html), assets: Object.keys(integratedArt).length, parts: Object.fromEntries(Object.entries(parts).map(([f, body]) => [f, size(body)])) }));

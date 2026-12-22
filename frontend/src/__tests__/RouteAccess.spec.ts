@@ -6,7 +6,7 @@ import router from '@/router'
 vi.mock('@/layouts/DefaultLayout.vue', () => ({ default: {} }))
 vi.mock('@/views/AdminView.vue', () => ({ default: {} }))
 vi.mock('@/views/LoginView.vue', () => ({ default: {} }))
-vi.mock('@/views/HomeView.vue', () => ({ default: {} }))
+vi.mock('@/views/CabinGate.vue', () => ({ default: {} }))
 vi.mock('@/views/CreatePostView.vue', () => ({ default: {} }))
 
 afterEach(() => vi.restoreAllMocks())

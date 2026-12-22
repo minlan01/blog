@@ -1,15 +1,14 @@
 <template>
   <header class="navbar" @keydown.esc="closeMenu" :class="{ 'navbar--scrolled': scrolled }">
     <div class="container navbar__inner">
-      <RouterLink class="navbar__brand" to="/" @click="mobileOpen = false">
+      <a class="navbar__brand" href="/" @click="mobileOpen = false">
         <svg width="29" height="29" viewBox="0 0 40 40" aria-hidden="true"><circle cx="25" cy="13" r="10" fill="#ed582b"/><path d="M1 34 14 12l8 13 5-7 12 16z" fill="currentColor"/><path stroke="var(--color-bg-deep)" stroke-width="2" d="m9 31 5-9 5 9m2 0 6-7 5 7" fill="none"/></svg>
         <span>赤夜冥岚的编程小屋</span>
-      </RouterLink>
+      </a>
 
       <!-- Desktop nav -->
       <nav class="navbar__nav">
-        <RouterLink to="/" class="navbar__link" @mouseenter="prefetch('/')">首页</RouterLink>
-        <a href="/cabin/" class="navbar__link">小屋</a>
+        <a href="/" class="navbar__link">首页</a>
         <RouterLink to="/archive" class="navbar__link" @mouseenter="prefetch('/archive')">归档</RouterLink>
         <RouterLink to="/posts" class="navbar__link" @mouseenter="prefetch('/posts')">文章</RouterLink>
         <RouterLink to="/link" class="navbar__link" @mouseenter="prefetch('/link')">友链</RouterLink>
@@ -71,9 +70,8 @@
             @keydown.enter="!$event.isComposing && doSearch()"
           />
         </div>
-        <RouterLink to="/" class="navbar__mobile-link" @click="mobileOpen = false">首页</RouterLink>
-        <a href="/cabin/" class="navbar__mobile-link" @click="mobileOpen = false">小屋</a>
-        <RouterLink to="/archive" class="navbar__mobile-link" @click="mobileOpen = false">归档</RouterLink>
+        <a href="/" class="navbar__mobile-link" @click="mobileOpen = false">首页</a>
+       <RouterLink to="/archive" class="navbar__mobile-link" @click="mobileOpen = false">归档</RouterLink>
         <RouterLink to="/posts" class="navbar__mobile-link" @click="mobileOpen = false">文章</RouterLink>
         <RouterLink to="/link" class="navbar__mobile-link" @click="mobileOpen = false">友链</RouterLink>
         <RouterLink to="/message-board" class="navbar__mobile-link" @click="mobileOpen = false">留言板</RouterLink>

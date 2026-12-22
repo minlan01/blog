@@ -15,7 +15,8 @@ const router = createRouter({
         {
           path: '',
           name: 'home',
-          component: () => import('@/views/HomeView.vue'),
+          // 站点根路径是小屋（public/cabin 的独立文档）；这一路只负责把 SPA 送过去
+          component: () => import('@/views/CabinGate.vue'),
           meta: { title: '首页', description: '赤夜冥岚的编程小屋 — AI Agent 全栈开发工程师的个人博客，记录智能体开发、前后端工程与技术复盘。', vtReady: true },
         },
         {
