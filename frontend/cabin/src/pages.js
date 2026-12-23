@@ -65,11 +65,17 @@ var PG = (() => {
   // ---- visitor bookkeeping, the same rules and the same storage key as the blog's analytics
   //      (src/api/analytics.ts): one reader is one visitor here and in the SPA, and nobody is counted
   //      on a local host, under automation, or as the owner. ----
+  let meToken=null;
   function whoAmI(){
-   if(meTried)return Promise.resolve(me);
-   meTried=true;
-   if(!signedIn()){me=null;return Promise.resolve(null)}
-   return fetch(api+"/auth/me",{headers:{Accept:"application/json",Authorization:"Bearer "+sessionStorage.getItem("token")}}).then(r=>r.ok?r.json():null).then(user=>me=user,()=>me=null);
+    // One profile per token: world.js (resolveIdentity) asks for it too, and a token the blog rejects is dropped here.
+    let token=null;try{token=sessionStorage.getItem("token")}catch(e){}
+    if(meTried&&meToken===token)return Promise.resolve(me);
+    meTried=true;meToken=token;
+    if(!token){me=null;return Promise.resolve(null)}
+    return fetch(api+"/auth/me",{headers:{Accept:"application/json",Authorization:"Bearer "+token}}).then(r=>{
+      if(r.status===401||r.status===403){try{sessionStorage.removeItem("token")}catch(e){/* storage blocked */}return null}
+      return r.ok?r.json():null;
+    }).then(user=>me=user,()=>me=null);
   }
   async function visitorHeaders(){
    if(navigator.webdriver||/headless|bot|crawler|spider|lighthouse/i.test(navigator.userAgent))return{};
@@ -120,7 +126,7 @@ var PG = (() => {
    history.pushState({pg:1},"",url);render(next);
   }
   const openDialog=()=>nook.open?nook:sheet.open?sheet:null;
-  const mode=()=>{try{return localStorage.getItem(MODE_KEY)==="sheet"?"sheet":"nook"}catch(e){return "nook"}};
+  const mode=()=>{try{return localStorage.getItem(MODE_KEY)==="nook"?"nook":"sheet"}catch(e){return "nook"}};
   function gone(){document.body.classList.remove("nook-open");dropAddress();route=null;seo(null);if(lastFocus?.isConnected)lastFocus.focus({preventScroll:true})}
   const dropAddress=()=>{if(parse().page)history.replaceState(null,"","/")};   // an address the reader arrived on has no entry to leave: it is dropped in place
   function closeAll(){if(zoom.open)zoom.close();if(nook.open)nook.close();if(sheet.open)sheet.close();document.body.classList.remove("nook-open")}
@@ -571,7 +577,7 @@ var PG = (() => {
  // ---- world.js hooks ----
   function act(id){
    switch(id){
-    case "all":case "topics":visit({page:"posts"});return true;
+    case "all":visit({page:"posts"});return true;   // the category shelf stays in the room (world.js shelfView)
     case "search":search();return true;
     case "recent":if(store.posts[0]){visit({page:"post",slug:store.posts[0].slug});return true}return false;
     case "about":visit({page:"about"});return true;
@@ -630,8 +636,9 @@ function key(event){
    });
    render(parse());
   }
-  return {act,key,start,render};
+  return {act,key,start,render,who:whoAmI};
 })();
 function pageAct(id){return PG.act(id)}
 function pageKey(event){return PG.key(event)}
 PG.start();
+resolveIdentity();   // the blog's sign-in decides who is home

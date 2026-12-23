@@ -56,21 +56,17 @@ const parallax = (() => {
   if(tx||ty)canvas.dataset.parallaxOffset=Math.round(tx)+","+Math.round(ty);
   else delete canvas.dataset.parallaxOffset;
  }
- function rain(t){
-  context.fillStyle="#dff4ff55";
-  for(let i=0;i<225;i++)context.fillRect(Math.floor((i*59+t*95)%W),Math.floor((i*131+t*170)%H),1,5+i%3);
- }
- function paint(t=0){
-  const wet=sky>=2&&room!==2;
-  if(!scene||scene.key!==keys[room]||(!wet&&!tx&&!ty)){motionEngine.paintStatic(room);return}
-  context.save();context.imageSmoothingEnabled=false;
-  for(const p of scene.layers){
-   context.drawImage(p.tile,p.x+p.dx,p.y+p.dy);
-   if(wet&&room!==4&&p.id==="far")rain(t); // window frames and furniture occlude the rain
+  function paint(t=0){
+   // Always in depth order: the view through the glass and the room's small animations live between the planes,
+   // so a still camera is a room, not a flat picture.
+   if(!scene||scene.key!==keys[room]){motionEngine.paintStatic(room);return}
+   context.save();context.imageSmoothingEnabled=false;
+   for(const p of scene.layers){
+    context.drawImage(p.tile,p.x+p.dx,p.y+p.dy);
+    if(p.id==="far")paintOutside(context,p.dx,p.dy,t); // the wall, frames and furniture drawn next keep it outside
+   }
+   context.restore();
   }
-  if(wet&&room===4)rain(t);
-  context.restore();
- }
  function stop(){
   cancelAnimationFrame(raf);raf=last=tx=ty=vx=vy=gx=gy=0;align();
   if(settling){const done=settling;settling=null;done()}

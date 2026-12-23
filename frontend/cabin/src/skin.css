@@ -102,3 +102,32 @@ dialog:has(.almanac) h2{font-size:23px;letter-spacing:.14em}dialog:has(.almanac)
 .camera-door{position:absolute;z-index:4;display:block;image-rendering:pixelated;backface-visibility:hidden;will-change:transform;pointer-events:none;transform-origin:0 50%;box-shadow:inset -2px 0 #2c1621}
 
 @media(hover:none),(max-width:740px),(prefers-reduced-motion:reduce){#depthHint{display:none}}
+
+/* ---- the record player sheet and the category shelf (world.js musicView / shelfView) ---- */
+.player{display:grid;gap:14px;padding:4px 2px}
+.disc-head{display:flex;align-items:center;gap:18px}
+.disc{position:relative;flex:none;width:84px;height:84px;border-radius:50%;background:repeating-radial-gradient(circle,#30272f 0 2px,#1f1820 2px 4px);box-shadow:0 0 0 3px #17121a,0 6px 12px #00000047}
+.disc::after{content:"";position:absolute;inset:36%;border-radius:50%;background:radial-gradient(circle at 38% 34%,#fff8e6 0 16%,#e2a23b 17% 100%);box-shadow:inset 0 0 0 2px #00000038}
+.disc.spinning{animation:disc-spin 3.6s linear infinite}
+@keyframes disc-spin{to{transform:rotate(1turn)}}
+.disc-meta{display:grid;gap:2px;min-width:0}
+.disc-meta b{font:700 20px/1.3 var(--song);color:var(--ink);overflow-wrap:anywhere}
+.disc-meta span{font-size:14px;color:#73503a}
+.disc-meta .disc-time{font-variant-numeric:tabular-nums}
+.player input[type=range]{width:100%;accent-color:var(--rose);min-height:32px}
+.disc-controls{display:flex;flex-wrap:wrap;gap:10px}
+.disc-controls button{min-height:42px;padding:0 18px;border:1px solid #bc9162;border-radius:999px;background:#fff7e2;color:#75351f;font:600 15px system-ui}
+.track-list{display:grid;gap:2px;max-height:230px;overflow:auto;border-top:1px dashed #c69660;padding-top:8px}
+.track-list button{text-align:left;min-height:38px;padding:0 10px;border:0;border-radius:6px;background:none;color:#4a3040;font:15px system-ui}
+.track-list button[aria-current=true]{background:#eacfab99;color:var(--rose);font-weight:700}
+.disc-note{font-size:13px;color:#73503a}
+.shelf{display:grid;gap:4px;padding:6px 2px 2px}
+.shelf-board{padding:12px 12px 0;border-radius:4px 4px 0 0;background:linear-gradient(#b98552,#a06f40);box-shadow:inset 0 2px 0 #d8a87080}
+.shelf-board h3{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 8px;font:700 15px/1.2 system-ui;color:#fff3d9}
+.shelf-count{flex:none;font:600 12px/1 system-ui;color:#ffe5ad;background:none;border:0;padding:4px 0;min-height:0}
+dialog .shelf-count:hover{color:#fff;background:none;text-decoration:underline}
+.shelf-books{display:flex;align-items:flex-end;gap:4px;min-height:122px;padding:0 2px}
+.spine{box-sizing:border-box;flex:none;width:34px;height:var(--h,96px);padding:9px 0 6px 8px;border:0;border-bottom:4px solid #00000038;border-radius:3px 3px 0 0;background:var(--tone,#8f4a2f);color:#fff4dc;font:600 13px/1.2 var(--song);writing-mode:vertical-rl;text-orientation:mixed;overflow:hidden;text-decoration:none;box-shadow:inset -3px 0 0 #00000024,inset 2px 0 0 #ffffff22}
+dialog .spine:hover{color:#fff;background:var(--tone,#8f4a2f);filter:brightness(1.12)}
+.shelf-board::after{content:"";display:block;height:9px;margin:0 -12px;background:linear-gradient(#7b5330,#5c3c22);border-radius:0 0 3px 3px;box-shadow:0 6px 8px #00000038}
+@media(prefers-reduced-motion:reduce){.disc.spinning{animation:none}}

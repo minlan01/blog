@@ -9,16 +9,6 @@ body{background:radial-gradient(ellipse at 50% 38%,#372335 0,#241a29 52%,#151119
 #alarm:focus-visible{outline:2px solid var(--warm,#ffd177);outline-offset:2px}
 #view.travelling .targets{opacity:0;visibility:hidden}
 #view.travelling::after{opacity:.55}
-#motion-controls{position:relative;z-index:6;margin:0 auto;padding:10px clamp(14px,3vw,32px);background:#211729;color:#ffebc5;border-top:1px solid #644358;border-bottom:1px solid #4a3142}
-#motion-controls[hidden]{display:none!important}
-.motion-heading{display:flex;gap:8px 22px;align-items:baseline;flex-wrap:wrap;justify-content:space-between;font-size:14px;margin-bottom:6px}
-.motion-heading strong{font-family:var(--song);font-size:17px;letter-spacing:.06em;color:#ffd177}
-.motion-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
-.motion-row button{border:1px solid #ffd9a34a;border-radius:5px;background:#2e2038;color:#ffebc5;min-height:44px;padding:5px 13px}
-.motion-row button[aria-pressed=true]{background:#60343d;color:#ffe3a3}
-.motion-row label{font-size:13px;margin-left:6px}
-#motionSeek{flex:1;min-width:130px;accent-color:#ffb768;touch-action:pan-y;min-height:44px}
-@media(max-width:740px){#motion-controls{padding:8px 10px}.motion-row button{padding:4px 10px;min-height:44px}.motion-heading{font-size:12px}}
 /* Register the hit layer against the actual 16:9 canvas, including letterboxed views. */
 #track{inset:50% 0 auto;width:100%;height:auto;aspect-ratio:16/9;transform:translateY(-50%)}
 #track .room{height:auto;align-self:stretch}

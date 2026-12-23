@@ -284,7 +284,7 @@
 .pg-msgs .pg-empty{margin-top:4px}
 
 /* ---- article: reading nook (the scene fills the screen; the page rests in front of the chair) ---- */
-body.nook-open>main>header,body.nook-open #places,body.nook-open .extras,body.nook-open #news,body.nook-open>main>footer,body.nook-open #motion-controls{display:none!important}
+body.nook-open>main>header,body.nook-open #places,body.nook-open .extras,body.nook-open #news,body.nook-open>main>footer{display:none!important}
 body.nook-open #view{position:fixed;inset:0;width:100vw;height:100svh;z-index:0}
 /* the 16:9 stage covers the viewport without distortion: the longer side decides the scale */
 body.nook-open #stage,body.nook-open #track{inset:auto;left:50%;top:50%;width:max(100vw,177.7778svh);height:max(56.25vw,100svh);transform:translate(-50%,-50%)}
