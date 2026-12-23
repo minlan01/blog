@@ -15,7 +15,7 @@ document.addEventListener("pointerdown",e=>{ignoreClick=false;touch={id:e.pointe
 function track(e){if(touch&&e.pointerId===touch.id&&Math.hypot(e.clientX-touch.x,e.clientY-touch.y)>7)ignoreClick=true}
 document.addEventListener("pointermove",track,{capture:true,passive:true});
 document.addEventListener("pointerup",e=>{track(e);touch=null},true);document.addEventListener("pointercancel",()=>{ignoreClick=true;touch=null},true);
-document.addEventListener("click",e=>{if(sceneTransition&&!e.target.closest("#stop,#motion-controls,#sheet,#nook")||e.detail&&ignoreClick){e.preventDefault();e.stopImmediatePropagation()}},true);
+document.addEventListener("click",e=>{if(sceneTransition&&!e.target.closest("#stop,#motion-controls,#sheet,#nook,#zoom")||e.detail&&ignoreClick){e.preventDefault();e.stopImmediatePropagation()}},true);
 view.ondragstart=()=>false;
 function updateStatus(){$("#status").textContent=places[room]+" · "+periods[phase]+" · "+skies[sky];$("#stage").setAttribute("aria-label",places[room]+"固定视角")}
 let fixedView=false;

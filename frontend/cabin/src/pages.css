@@ -82,7 +82,7 @@
 .pg-photo{margin:22px 0 26px;background:#fff9ea;padding:10px 10px 30px;box-shadow:0 8px 22px #3b23102b;transform:rotate(-.5deg);width:fit-content;max-width:100%;position:relative}
 .pg-photo img{display:block;max-width:100%;height:auto;border-radius:2px}
 .pg-photo::before{content:"";position:absolute;left:50%;top:-10px;width:110px;height:22px;transform:translateX(-50%) rotate(2deg);background:linear-gradient(#f0e2bee6,#e4d1a4e6);box-shadow:0 1px 2px #3b231026}
-.pg-prose{font-size:17px;line-height:1.95;color:#3f2a33;overflow-wrap:break-word}
+.pg-prose{font-size:calc(17px * var(--article-font-scale,1));line-height:1.95;color:#3f2a33;overflow-wrap:break-word}
 .pg-prose>*+*{margin-top:1em}
 .pg-prose :is(h2,h3,h4){font-family:var(--song);color:var(--pg-title);line-height:1.4;scroll-margin-top:88px;margin-top:1.9em}
 .pg-prose h2{font-size:1.5em}.pg-prose h3{font-size:1.25em}.pg-prose h4{font-size:1.05em}
@@ -108,6 +108,18 @@
 .pg-prose .hljs-params{color:#a0a0be}
 .pg-prose .hljs-deletion{color:#f87171}
 .pg-prose img{max-width:100%;height:auto;border-radius:4px;box-shadow:0 6px 18px #3b23102b}
+/* code blocks: a copy button in the corner and the language under the block; pictures open up close in #zoom */
+.pg-prose pre{position:relative}
+.pg-copy{position:absolute;top:8px;right:8px;min-height:30px;min-width:0;padding:3px 10px;border:1px solid #ffffff2b;border-radius:5px;background:#1f1a26d9;color:#efe3cf;font:12.5px/1.4 Consolas,ui-monospace,monospace}
+.pg-lang{position:absolute;left:22px;bottom:9px;font:12px/1.4 Consolas,ui-monospace,monospace;color:#cdb59b;opacity:.85;pointer-events:none}
+.pg-prose pre:has(.pg-lang){padding-bottom:34px}
+.pg-prose img[role=button]{cursor:zoom-in}
+.pg-prose img[role=button]:focus-visible{outline:3px solid #b5522a;outline-offset:2px}
+#zoom{inset:0;width:100vw;height:100svh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;overflow:hidden}
+#zoom[open]{display:grid;place-items:center}
+#zoom::backdrop{background:rgb(16 13 25 / .9)}
+#zoom img{display:block;max-width:min(96vw,1600px);max-height:92svh;width:auto;height:auto;border-radius:4px;box-shadow:0 30px 90px #000c;cursor:zoom-out}
+#zoom .pg-close{position:fixed;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:1;background:#17131ed9;border-color:#ffd9a359;color:#fff1d0}
 .pg-prose hr{border:0;border-top:1px dashed #c69660;margin:2em 0}
 .pg-prose table{display:block;max-width:100%;overflow:auto;border-collapse:collapse;font-size:.92em}
 .pg-prose th,.pg-prose td{border:1px solid #c69660;padding:.45em .7em;text-align:left}
@@ -140,6 +152,49 @@
 .pg-rel:hover{color:var(--rose);background:#eacfab77}
 .pg-rel small{flex:none;font:13px/1.5 Consolas,ui-monospace,monospace;color:var(--pg-faint)}
 .pg-related ul,.pg-adj nav{list-style:none;margin:0;padding:0}
+/* ---- the page's own marks: a ribbon for a bookmarked page, a tray for like / bookmark / passing it on, and margin notes (the blog's comments) ---- */
+.pg-post-head{position:relative}
+/* the ribbon hangs from the top edge of the paper: the sheet's own padding is 8px, the nook's page is padded by clamp() */
+.pg-ribbon{position:absolute;right:calc(8px - clamp(18px,5vw,56px));top:-8px;width:26px;height:62px;background:linear-gradient(180deg,#cd6a3c,#a8431f);box-shadow:inset 0 -3px 0 #7d2d1280;clip-path:polygon(0 0,100% 0,100% 100%,50% 84%,0 100%);pointer-events:none}
+.pg-post-head:has(.pg-ribbon:not([hidden])){padding-right:30px}
+.nk-paper .pg-ribbon{top:calc(-1 * clamp(22px,5vw,52px));height:calc(clamp(22px,5vw,52px) + 62px)}
+.pg-tray{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:26px;padding-top:16px;border-top:1px dashed #c69660}
+.pg-tray-note{flex-basis:100%;font-size:13.5px;line-height:1.6;color:#b3261e}
+.pg-tray-note:empty{display:none}
+#sheet a.pg-btn,#nook a.pg-btn{text-decoration:none}
+#sheet .pg-like[aria-pressed=true],#sheet .pg-mark[aria-pressed=true],#nook .pg-like[aria-pressed=true],#nook .pg-mark[aria-pressed=true]{background:#843623;border-color:#843623;color:#fff4d3}
+#sheet .pg-like[aria-pressed=true]:hover,#sheet .pg-mark[aria-pressed=true]:hover,#nook .pg-like[aria-pressed=true]:hover,#nook .pg-mark[aria-pressed=true]:hover{color:#fff4d3!important;background:#6f2c1c;border-color:#6f2c1c}
+/* the share card opens in the flow of the page rather than over it: nothing important on a sheet is covered */
+.pg-share-pop{margin-top:4px;padding:12px 14px;border:1px solid #d8bd92;border-radius:8px;background:#fff9ea}
+.pg-share-url{font:13px/1.6 Consolas,ui-monospace,monospace;color:var(--pg-faint);overflow-wrap:anywhere}
+.pg-share-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+.pg-qr{display:inline-flex;align-items:center;gap:8px;margin-left:auto;font-size:12.5px;line-height:1.4;color:var(--pg-faint)}
+.pg-qr img{display:block;width:96px;height:96px;padding:4px;border-radius:4px;background:#fff}
+.pg-notes{margin-top:34px}
+.pg-notes h2{display:flex;align-items:baseline;gap:8px;font:700 20px/1.4 var(--song);color:var(--pg-title);margin:0 0 12px;letter-spacing:.04em}
+.pg-note-form{margin-top:12px;padding:14px 16px;border:1px solid #d8bd927a;border-radius:8px;background:#fff3d6}
+.pg-note-form .pg-actions{margin-top:10px}
+.pg-note-list{display:grid;gap:10px;margin-top:14px}
+.pg-note{padding:12px 14px;border:1px solid #d8bd927a;border-radius:8px;background:var(--pg-card)}
+.pg-note-child{background:#fff9ea}
+.pg-note header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.pg-note header b{font-size:14.5px;color:var(--pg-title)}
+.pg-note header time{font:13px/1.5 Consolas,ui-monospace,monospace;color:var(--pg-faint)}
+.pg-note>p{font-size:15px;line-height:1.8;color:var(--pg-muted);margin-top:6px;overflow-wrap:anywhere}
+.pg-note>p a{color:#a54228}
+.pg-note>p code{font:.86em/1.6 Consolas,ui-monospace,monospace;background:#efdcb8;border-radius:4px;padding:.1em .38em;color:#5a2d22;overflow-wrap:anywhere}
+.pg-note-kids{display:grid;gap:8px;margin-top:10px;padding-left:12px;border-left:2px solid #e3cb98}
+.pg-msg-acts{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px}
+.pg-msg-acts:empty{display:none}
+/* small text actions (回复 / 删除 / 回信 / 撤下) read as pencil notes under the letter, not as buttons */
+#sheet .pg-act,#nook .pg-act{min-height:32px;min-width:0;padding:2px 0;font-size:13.5px;line-height:1.5;color:var(--pg-faint);text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px}
+#sheet .pg-act:hover,#nook .pg-act:hover{color:#843623;background:none;text-decoration-color:#843623}
+#sheet .pg-act.pg-arm,#nook .pg-act.pg-arm{color:#b3261e;font-weight:700;text-decoration-color:#b3261e}
+.pg-inline{margin-top:10px;padding:10px 12px;border:1px dashed var(--pg-line2);border-radius:8px;background:#fff9ea}
+.pg-inline textarea{min-height:84px}
+.pg-inline-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.pg-inline-row .pg-btn{min-height:38px;padding:4px 14px;font-size:14px}
+.pg-more{display:flex;margin:14px auto 0}
 
 /* ---- about ---- */
 .pg-about{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
@@ -222,6 +277,11 @@
 .pg-msg time{font:13px/1.5 Consolas,ui-monospace,monospace;color:var(--pg-faint)}
 .pg-msg p{font-size:15px;line-height:1.85;color:var(--pg-muted);margin-top:6px;white-space:pre-wrap;overflow-wrap:anywhere}
 .pg-reply{margin-top:10px;padding:8px 12px;border-left:3px solid #c69660;background:#f3e3c080;font-size:14px;line-height:1.75;color:var(--pg-muted)}
+.pg-msg-reply{margin-top:10px;background:#fff9ea}
+/* the envelope is turned over for one letter: a chip says who the answer is for */
+.pg-reply-to{display:inline-flex;align-items:center;gap:8px;margin-top:12px;padding:3px 6px 3px 12px;border:1px dashed var(--pg-line2);border-radius:20px;background:#fff9ea;font-size:13.5px;line-height:1.5;color:var(--pg-muted)}
+.pg-reply-to button{min-height:30px;min-width:0;padding:2px 8px;font-size:13px;color:#a54228;text-decoration:underline;text-underline-offset:3px}
+.pg-msgs .pg-empty{margin-top:4px}
 
 /* ---- article: reading nook (the scene fills the screen; the page rests in front of the chair) ---- */
 body.nook-open>main>header,body.nook-open #places,body.nook-open .extras,body.nook-open #news,body.nook-open>main>footer,body.nook-open #motion-controls{display:none!important}
@@ -253,6 +313,14 @@ body.nook-open #stage,body.nook-open #track{inset:auto;left:50%;top:50%;width:ma
 .nk-toc-pop a{display:block;padding:5px 10px;margin-left:-14px;border-left:2px solid transparent;font-size:13.5px;line-height:1.5;color:var(--pg-muted);text-decoration:none}
 .nk-toc-pop a.lv3{padding-left:24px}
 .nk-toc-pop a[aria-current=location]{color:#843623;border-left-color:#b5522a;background:#eacfab55}
+/* ---- reading tools: the blog's own type size, and curtains for focus reading (useFontSize.ts, PostDetailView.vue) ---- */
+.pg-type button{min-width:36px;padding-inline:8px;font:600 15px/1.3 Georgia,"Times New Roman",serif;letter-spacing:0}
+.pg-switch button:disabled{opacity:.45}
+/* curtains drawn: the room goes dark behind the page and only the text stays */
+.pg-focus .pg-aside,.pg-focus .pg-tray,.pg-focus .pg-notes,.pg-focus .pg-post-foot{display:none}
+#nook.pg-focus::backdrop{background:rgb(16 13 25 / .82)}
+/* narrow screens: the close button moves up beside the title so the bar stays two rows */
+@media(max-width:740px),(max-aspect-ratio:4/5){.pg-qr{margin-left:0}.pg-type button{min-width:32px}.pg-bar{padding-top:14px;gap:6px 12px}.pg-bar .pg-close{order:1}.pg-bar .pg-tools{order:2}.pg-switch button{padding-inline:10px}}
 
 /* ---- toast: tells where a link goes once the pages live inside the blog ---- */
 
@@ -268,7 +336,7 @@ body.nook-open #stage,body.nook-open #track{inset:auto;left:50%;top:50%;width:ma
  .pg-bar::before{width:104px;height:16px}
  .pg-body{padding:6px 16px 32px}
  .pg-article h1{font-size:clamp(24px,7.4vw,32px)}
- .pg-prose{font-size:16.5px}
+ .pg-prose{font-size:calc(16.5px * var(--article-font-scale,1))}
  .pg-photo{transform:none;padding:8px 8px 22px}
  .nk-bar{width:calc(100vw - 24px);top:8px;margin-top:8px;justify-content:space-between}
  .nk-paper{width:calc(100vw - 16px);margin-top:10px}

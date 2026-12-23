@@ -1,8 +1,8 @@
 # 小屋（窗前四时）
 
-博客的首页和五个内页（文章列表、文章、关于、友链、留言板）。五个地点（阅读角、工作台、生活角、玄关、窗外山谷），点物件在原地打开纸页；文章会先走到阅读角。登录、后台、搜索、标签等其余页面仍是 SPA 的路由，由小屋链接过去。
+博客的首页和五个内页（文章列表、文章、关于、友链、留言板）。五个地点（阅读角、工作台、生活角、玄关、窗外山谷），点物件在原地打开纸页；文章会先走到阅读角。文章页上的批注（评论）、喜欢与收藏、分享、字号、专注阅读，以及留言板的回复与屋主撤下留言，都在小屋里完成。登录、后台、搜索、标签等其余页面仍是 SPA 的路由，由小屋链接过去。
 
-- 源码在本目录：`src/world.js`（物件与面板）、`almanac.js`（时段与天气）、`cabin-engine.js`（运镜）、`parallax.js`（鼠标视差）、`effects.js`（动效与启动）、`pages.js`（五个内页：取数、地址、渲染、留言表单）、`skin.css` + `integrated.css` + `pages.css`、`panel.html`（骨架，含两个 `<dialog>`：`#sheet` 纸页与 `#nook` 阅读角里的文章）。
+- 源码在本目录：`src/world.js`（物件与面板）、`almanac.js`（时段与天气）、`cabin-engine.js`（运镜）、`parallax.js`（鼠标视差）、`effects.js`（动效与启动）、`pages.js`（五个内页：取数、地址、渲染，以及文章页的批注、喜欢 / 收藏、分享、字号、专注阅读和留言板的回复 / 撤下）、`skin.css` + `integrated.css` + `pages.css`、`panel.html`（骨架，含三个 `<dialog>`：`#sheet` 纸页、`#nook` 阅读角里的文章、`#zoom` 放大的图片）。
 - 素材在 `src/assets/`：固定机位原画、过场板，以及 `depth/` 里的分层图（清单 `depth/manifest.json`）。
 - `data.json` 是文章、友链与「关于 / 申请友链」兜底文案的内嵌快照，仅在博客接口不可达时使用。
 - `markdown-entry.ts` 只有一行 `export { renderMarkdown } from "../src/utils/markdown"`：文章正文和 SPA 用同一套 Markdown 渲染（markdown-it + highlight.js）。
@@ -13,8 +13,13 @@
 ## 与博客的接缝
 
 - 取数（`pages.js` 的 `init()`）：`GET /api/v1/posts?page=1&per_page=50`，再按 `total_pages` 取后续页（接口上限 `per_page=50`，最多再取 9 页）；`GET /api/v1/categories`、`/site/profile`、`/friend-links`（只收 `is_active !== false`）、`/messages`。任一失败时在控制台告警，房间沿用内嵌快照，页面给「小屋暂时连不上博客。」和「再试一次」。接口地址在 `panel.html` 生成的 `window.CABIN.api`。
-- 文章：`GET /posts/{slug}`（带 `X-Blog-Visitor`，计阅读数）、`/posts/{slug}/adjacent`、`/posts/{slug}/related?limit=4`。接口只给 Markdown，HTML 由 `markdown.*.js` 在浏览器里渲染，代码高亮与 SPA 一致。
-- 留言：`POST /messages`，与 SPA 同一套规则——游客填昵称和邮箱（都必填），登录用户以 `GET /auth/me` 返回的账号身份提交、不填表单；新留言一律待审核。429 提示「发送得太频繁了，歇一分钟再试」，422 把字段名翻成中文。
+- 文章：`GET /posts/{slug}`（带 `X-Blog-Visitor`，计阅读数）、`/posts/{slug}/adjacent`、`/posts/{slug}/related?limit=4`。接口只给 Markdown，HTML 由 `markdown.*.js` 在浏览器里渲染，代码高亮与 SPA 一致。正文里的每个代码块右上角有「复制」按钮、左下角标出语言（剪贴板不可用时提示「复制失败，请选中后复制」）；正文图片可以点开放大（聚焦后按 Enter 或空格也行），Esc、× 或点暗处只收起图片，文章不受影响。
+- 批注（即评论）：`GET /comments?post_id=`、`POST /comments`（登录，10 次 / 分钟，最多嵌套三层，父评论须在同一篇文章下）、`DELETE /comments/{id}`（本人或屋主）。批注里的 Markdown 与正文用同一套渲染；回复在原批注下面就地展开。
+- 喜欢与收藏：`GET /posts/{id}/reactions`（公开计数）、`POST /posts/{id}/reactions`（登录，`{type: like | bookmark}`，30 次 / 分钟）、`GET /posts/me/bookmarks`（登录后找回自己的收藏）。本机在 `localStorage.cabin-likes` 另记一份按用户 id 分的喜欢与收藏，按钮状态不必等接口；接口保存失败时按钮弹回并提示「没记上，网络不顺，再试一次」。收藏后文章页的右上角出现一条书签带。
+- 分享：复制链接、QQ / X / 微博的分享地址、微信二维码图片（`api.qrserver.com`，与 SPA 文章页同一个来源）。剪贴板不可用时（例如非安全上下文的 http）提示从地址栏复制。
+- 字号与专注阅读：沿用 SPA 的 `localStorage` 键 `blog-font-scale`（85%–135%）与 `blog-focus-mode`；小屋里叫「拉上窗帘 / 拉开窗帘」，拉上后只留正文，Esc 拉开。文章用纸页还是阅读角打开记在 `localStorage.cabin-article-mode`。
+- 留言：`POST /messages`，与 SPA 同一套规则——游客填昵称和邮箱（都必填），登录用户以 `GET /auth/me` 返回的账号身份提交、不填表单；新留言一律待审核。429 提示「发送得太频繁了，歇一分钟再试」，422 把字段名翻成中文。回信带 `parent_id`（游客回信与 SPA 一样记作「匿名用户」）；屋主可「撤下」已公开的留言（`DELETE /messages/{id}`，两步确认）。
+- 登录门：未登录时点喜欢、收藏或写批注，先去 `/login?redirect=<当前小屋地址>`；SPA 登录后 `router.push` 回这个地址，路由守卫再整页交回小屋。
 - 身份：`sessionStorage.token` 存在即为已登录，`/auth/me` 的 `role === "super_admin"` 为屋主；决定初始陈设与留言表单的样子，不代表权限校验。
 - 访客统计与 SPA 共用同一套存储（`localStorage` 的 `blog-visitor-v2`，90 天）：打开五个页面之一时 `POST /track {path, referrer}`；无头浏览器、机器人 UA、本机 localhost、管理员不计入。
 - 每个页面会写 `title`、`description`、canonical、Open Graph 与 Twitter 卡片，文章另加 JSON-LD `Article`；合上纸页回到首页时这些标签全部撤掉，恢复小屋自己的标题与描述。
@@ -30,7 +35,10 @@
 
 ## 还没做的
 
-- 文章页还缺 SPA 原有的评论、喜欢与收藏、分享、字号与专注模式；留言板还缺回复与管理员删除（后台仍可审核）。这些补齐之前，SPA 里原来的五个视图保留在仓库里，只是正常情况下到不了。
+- SPA 里原来的五个视图（`PostsView`、`PostDetailView`、`AboutView`、`FriendLinksView`、`MessageBoardView`）仍保留在仓库里，正常情况下到不了；确认小屋这五个页面不再需要回退后再删。
+- 留言板一次列出 `GET /messages` 返回的全部留言，没有分页。
+- 微信二维码来自外部服务 `api.qrserver.com`，在本机测试环境（无外网）没有加载出来，线上未实测。
+- 代码块的「复制」在无头测试环境里被浏览器拒绝写剪贴板：成功分支（「已复制」、送进剪贴板的文本与代码一致、两秒后复原）是用替身的 `writeText` 验的，失败分支走的是真实拒绝；真实浏览器里的系统剪贴板未实测。
 - 夜间、雨天等时段与减小动效下的内页外观沿用原型验收，这次接入没有重拍。
 
 ## 来源
